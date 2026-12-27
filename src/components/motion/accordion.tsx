@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { motion, useReducedMotion } from "motion/react";
 import { cn } from "@/lib/utils";
 
 export function AccordionList({
@@ -10,7 +9,6 @@ export function AccordionList({
   items: Array<{ q: string; a: string }>;
 }) {
   const [open, setOpen] = useState<number | null>(0);
-  const reduce = useReducedMotion();
 
   return (
     <div className="space-y-3">
@@ -33,14 +31,9 @@ export function AccordionList({
               </span>
             </button>
             {expanded ? (
-              <motion.p
-                initial={reduce ? false : { opacity: 0, y: -4 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.18 }}
-                className="border-t border-border px-5 py-4 text-sm leading-relaxed whitespace-pre-wrap text-muted-foreground"
-              >
+              <p className="border-t border-border px-5 py-4 text-sm leading-relaxed whitespace-pre-wrap text-muted-foreground">
                 {item.a}
-              </motion.p>
+              </p>
             ) : null}
           </div>
         );

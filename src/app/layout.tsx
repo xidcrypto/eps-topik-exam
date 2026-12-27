@@ -4,6 +4,7 @@ import Script from "next/script";
 import { Noto_Sans_KR, Plus_Jakarta_Sans } from "next/font/google";
 import { AppChrome } from "@/components/app-chrome";
 import { NavigationProgress } from "@/components/spa/navigation-progress";
+import { WarmRoutes } from "@/components/spa/warm-routes";
 import { ScrollRestorer } from "@/components/spa/scroll-restore";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
@@ -55,7 +56,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   return (
     <html
       lang="id"
-      data-scroll-behavior="smooth"
+      data-scroll-behavior="auto"
       className={`${plusJakarta.variable} ${notoSans.variable}`}
       data-theme={settings.appearance.defaultTheme}
       style={
@@ -109,6 +110,15 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
             </MaintenanceGate>
           </AppChrome>
           <Suspense fallback={null}>
+            <WarmRoutes
+              hrefs={
+                user?.role === "admin"
+                  ? ["/admin", "/admin/questions", "/admin/results"]
+                  : user
+                    ? ["/dashboard", "/practice", "/history"]
+                    : ["/login", "/register", "/faq"]
+              }
+            />
             <NavigationProgress />
             <ScrollRestorer />
             <PageViewTracker enabled={settings.visitors.trackingEnabled} />

@@ -6,5 +6,5 @@ import * as schema from "./schema";
 
 const globalDatabase = globalThis as unknown as { databasePool?: ReturnType<typeof createDatabasePool> };
 export const pool = globalDatabase.databasePool ?? createDatabasePool(env.DATABASE_URL);
-if (env.NODE_ENV !== "production") globalDatabase.databasePool = pool;
+globalDatabase.databasePool = pool;
 export const db = drizzle(pool, { schema, mode: "default" });

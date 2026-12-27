@@ -25,17 +25,25 @@ export function ScrollRestorer() {
   }, []);
 
   useEffect(() => {
+    let frame = 0;
     const onScroll = () => {
-      const current = `${window.location.pathname}${window.location.search}`;
-      memory.set(current, window.scrollY);
-      try {
-        sessionStorage.setItem(storageKey(current), String(window.scrollY));
-      } catch {
-        /* ignore quota / private mode */
-      }
+      if (frame) return;
+      frame = window.requestAnimationFrame(() => {
+        frame = 0;
+        const current = `${window.location.pathname}${window.location.search}`;
+        memory.set(current, window.scrollY);
+        try {
+          sessionStorage.setItem(storageKey(current), String(window.scrollY));
+        } catch {
+          /* ignore quota / private mode */
+        }
+      });
     };
     window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      if (frame) window.cancelAnimationFrame(frame);
+    };
   }, []);
 
   useEffect(() => {

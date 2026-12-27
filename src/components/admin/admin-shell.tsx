@@ -138,7 +138,6 @@ export function AdminShell({
           "sticky top-0 hidden h-dvh shrink-0 border-r border-border bg-card lg:flex lg:flex-col",
           collapsed ? "w-[4.5rem]" : "w-64",
         )}
-        style={{ viewTransitionName: "admin-sidebar" }}
       >
         <div className={cn("flex h-16 items-center gap-2 border-b border-border px-3", collapsed && "justify-center")}>
           {collapsed ? null : (

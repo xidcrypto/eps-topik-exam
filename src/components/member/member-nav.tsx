@@ -18,8 +18,8 @@ export function MemberNav() {
   return (
     <nav
       aria-label="Navigasi peserta"
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card/95 shadow-[var(--shadow-sm)] backdrop-blur-xl lg:hidden"
-      style={{ viewTransitionName: "member-nav", paddingBottom: "env(safe-area-inset-bottom)" }}
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card shadow-[var(--shadow-sm)] lg:hidden"
+      style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
     >
       <ul className="mx-auto grid w-full max-w-lg grid-cols-3">
         {items.map((item) => {
@@ -30,7 +30,6 @@ export function MemberNav() {
               <Link
                 href={item.href}
                 prefetch
-                transitionTypes={[active ? "nav-back" : "nav-forward"]}
                 className={cn(
                   "flex min-h-14 flex-col items-center justify-center gap-1 text-xs font-semibold",
                   active ? "text-primary" : "text-muted-foreground",

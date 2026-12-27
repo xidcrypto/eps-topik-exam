@@ -25,14 +25,13 @@ export function SiteHeader({
   return (
     <header
       className="sticky top-0 z-40 border-b border-border bg-background"
-      style={{ paddingTop: "env(safe-area-inset-top)", viewTransitionName: "site-header" }}
+      style={{ paddingTop: "env(safe-area-inset-top)" }}
     >
       <div className="mx-auto flex h-14 w-full max-w-6xl flex-nowrap items-center justify-between gap-2 px-4 sm:h-16 sm:px-6">
         <Link
           href="/"
           prefetch
           title={siteName}
-          transitionTypes={["nav-back"]}
           className="inline-flex min-w-0 items-center gap-2 font-semibold tracking-tight"
         >
           {logoMediaId ? (

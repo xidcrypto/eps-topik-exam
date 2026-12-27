@@ -145,11 +145,11 @@ export default async function HomePage() {
               {appearance.landingSubtitle}
             </p>
             <div className="flex flex-col gap-2 pt-1 sm:max-w-sm">
-              <Link href={ctaHref} className={buttonClassName({ size: "lg", className: "w-full" })}>
+              <Link href={ctaHref} prefetch className={buttonClassName({ size: "lg", className: "w-full" })}>
                 {ctaLabel}
                 <ArrowRight className="h-4 w-4" aria-hidden />
               </Link>
-              <Link href={secondaryHref} className={buttonClassName({ variant: "outline", size: "lg", className: "w-full" })}>
+              <Link href={secondaryHref} prefetch className={buttonClassName({ variant: "outline", size: "lg", className: "w-full" })}>
                 {secondaryLabel}
               </Link>
             </div>

@@ -43,8 +43,7 @@ export function AdminHeader({
   return (
     <header
       ref={rootRef}
-      className="sticky top-0 z-40 border-b border-border bg-card/95 backdrop-blur"
-      style={{ viewTransitionName: "admin-header" }}
+      className="sticky top-0 z-40 border-b border-border bg-card"
     >
       <div className="flex min-h-16 items-center gap-2 px-3 sm:gap-3 sm:px-5">
         <button

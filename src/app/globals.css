@@ -235,7 +235,8 @@ html[data-theme="dark"] {
 }
 
 html {
-  scroll-behavior: smooth;
+  /* Auto, not smooth: a long page animating to the top looks frozen on a phone. */
+  scroll-behavior: auto;
 }
 
 body {
@@ -351,6 +352,17 @@ html[data-theme="dark"] .skeleton-shimmer {
 /* App Router view transitions. Unsupported browsers ignore these and swap instantly. */
 ::view-transition {
   pointer-events: none;
+}
+
+/* Cap the snapshot. duration: 0s never fires animationend and the overlay stays.
+   Reduced motion uses animation: none instead, so this cap must not apply there. */
+@media (prefers-reduced-motion: no-preference) {
+  ::view-transition-old(*),
+  ::view-transition-new(*),
+  ::view-transition-group(*) {
+    animation-duration: 120ms !important;
+    animation-delay: 0s !important;
+  }
 }
 
 ::view-transition-group(site-header),

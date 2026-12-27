@@ -85,7 +85,7 @@ export function AuthShell({
                 ← Beranda
               </Link>
             </div>
-            <section className="surface-glass space-y-6 bg-card/85 p-6 shadow-[var(--shadow-lift)] backdrop-blur-xl sm:p-8">
+            <section className="surface-card space-y-6 p-6 sm:p-8">
               <div className="space-y-2">
                 <h1 className="text-3xl font-bold tracking-tight">{title}</h1>
                 <p className="text-muted-foreground leading-relaxed">{subtitle}</p>

@@ -4,10 +4,11 @@ import { ViewTransition, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 
 /**
- * Crossfades page content on App Router navigations.
- * Layout chrome stays outside this boundary so it does not remount.
- * Exam and admin routes skip the animation: a stuck view-transition
- * snapshot covers the real page and looks like a loading overlay.
+ * Keeps the React view-transition boundary so supported browsers can animate,
+ * but does not snapshot the whole page. A pathname key plus enter/exit held
+ * the previous screen until the RSC payload arrived, then covered the header
+ * while the skeleton was still showing. That reads as a frozen page on a phone.
+ * Exam and admin routes skip the boundary entirely.
  */
 export function PageTransition({ children }: { children: ReactNode }) {
   const pathname = usePathname() || "/";
@@ -15,22 +16,5 @@ export function PageTransition({ children }: { children: ReactNode }) {
     return children;
   }
 
-  return (
-    <ViewTransition
-      key={pathname}
-      default="none"
-      enter={{
-        "nav-forward": "nav-forward",
-        "nav-back": "nav-back",
-        default: "fade",
-      }}
-      exit={{
-        "nav-forward": "nav-forward",
-        "nav-back": "nav-back",
-        default: "fade",
-      }}
-    >
-      {children}
-    </ViewTransition>
-  );
+  return <ViewTransition default="none">{children}</ViewTransition>;
 }

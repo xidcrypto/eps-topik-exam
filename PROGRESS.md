@@ -1,7 +1,7 @@
 # Progress
-Last updated: 2026-12-27 18:05 UTC
-Current phase: 14 — Compact member screens
-Next step: Phases 11.2 and 11.3 remain open.
+Last updated: 2026-12-27 18:37 UTC
+Current phase: 11 — Quality
+Next step: Visual pass of the live app at 375 and 1440, light and dark. Check overflow and contrast, then fix what the screenshots show. Do not commit or push PROMPT.md.
 
 ## Phases
 - [x] 1 Setup
@@ -36,6 +36,7 @@ Next step: Phases 11.2 and 11.3 remain open.
 - [x] 11.1 Playwright: lock, resume, auto-submit, mobile viewport (7/7 e2e green)
 - [ ] 11.2 Visual pass 375/1440 light+dark; overflow/contrast fixes
 - [ ] 11.3 Full suite lint/typecheck/test/integration/e2e/build; record results; push/deploy if ready
+- [x] 11.freeze Mobile freeze diagnosis and fix (evidence below). Integration and e2e not re-run in this step.
 
 ### Phase 12 — Light theme, SPA, overlays, motion (section 10D)
 - [x] 12.1 Light default: no system follow, visitor toggle, admin default, WCAG light tokens
@@ -88,14 +89,32 @@ Next step: Phases 11.2 and 11.3 remain open.
 - Media and categories stay under Konten so those tools are not hidden. The public site header and footer are hidden on `/admin`.
 - Admin and exam routes do not use a view transition. A stuck `::view-transition` snapshot covers the real page. Reduced motion uses `animation: none` instead of `0s`, which never finishes the snapshot.
 - Phase 14 keeps exam lock, the server timer, and settings. The public header is logo + short name + menu only, so it cannot wrap beside the member bottom nav. Early submit stays in the exam menu; the bottom bar shows Kumpulkan only on the last question.
+- The mobile freeze was a view-transition snapshot, not MySQL or `next dev`. The page boundary no longer snapshots the whole route (`default="none"`, no pathname key). Header and bottom nav are not named view-transition participants. The before-paint guard skips admin, exam, reduced motion, and any snapshot still up after 180ms. `duration: 0s` is not used. The progress bar stays until `[data-route-skeleton]` is gone and offers a full-navigation retry after 8 seconds. The database pool is cached on `globalThis` in production so a duplicated server bundle cannot open a second pool. `scroll-behavior` is `auto`. Route skeletons are `min-h-dvh` so a streamed fallback does not pin the footer in the first viewport.
 
 ## Known issues
 - Fullscreen API unsupported on some mobile browsers — full-viewport fixed layout is the fallback.
 - Losing the device cookie mid-attempt requires admin reset (or finishing is blocked).
 - Test DB needed migration 0008 applied separately from app DB.
-- Phase 11.2 visual review and 11.3 full check suite are not finished.
+- Phase 11.2 visual review is not finished. Integration and e2e were not re-run after the freeze fix.
+
+## Freeze diagnosis (2026-12-27)
+
+Serving is `node .next/standalone/server.js` via systemd `eps-topik` (`NODE_ENV=production`, port 3000). Not `next dev`. Before this fix the unit had 0 restarts since 17:48 UTC and RSS about 208 MB. After restart: 0 restarts, RSS about 87 MB, `/api/health` `{"status":"ok","database":"ok"}`. Journal after restart has no errors. An earlier `ChunkLoadError` at 17:43 was the previous process during a rebuild.
+
+Not the cause: server TTFB (`/` about 8–36 ms, `/api/health` about 6 ms), MySQL (`Slow_queries` 0, `Threads_connected` 6), console errors (none in the phone probes), or a request loop. Scroll on a 375 px page at 4x CPU produced 0 long tasks, so backdrop-blur was not the measured freeze. It was still removed from the sticky member nav, admin header, and login card.
+
+Cause 1 — a view-transition snapshot covered the page and the named header could not be clicked. Next.js documents that `::view-transition { pointer-events: none }` does not restore hit-testing on named participants. Before, on `https://exam.sure-wave.boxd.sh` at 375 px, 4x CPU, 150 ms latency, 1.6 Mbps: 250 ms after tapping Masuk the URL was `/login`, `document.__reactViewTransition` was set, the progress bar was already gone, main text was "Memuat halaman", and the header hit-test failed. Content was ready at 1133 ms. The same header miss happened on a slow-3G throttle. An earlier localhost probe showed `/login?_rsc` taking 3767 ms while the old page stayed up, then the bar cleared as the skeleton appeared under the snapshot. After the fix, the same moderate probe kept the header clickable, left the view transition unset, and showed the bar while the route was still loading. A later confirm (4x CPU, 150 ms): at 250 ms still on `/`, bar visible, header clickable, no view transition; login content at 2470 ms; bar cleared; no console errors.
+
+Cause 2 — reduced motion was not stuck on the build that was already deployed (`animation: none`, not `duration: 0s`). Before: reduced-motion probe at 250 ms had no view transition and a clickable header. The guard now skips `startViewTransition` on reduced motion so a zero-duration snapshot cannot stick.
+
+Cause 3 — first-load layout shift, measured after the navigation fix. The homepage HTML contains both `data-route-skeleton` and the real hero, so the short fallback paints with `footer.mt-auto` in the viewport and the streamed page pushes the footer down. Lighthouse mobile on that build: performance 86, accessibility 96, CLS 0.173, only shift node `footer.mt-auto` (ended at top 4176). After `min-h-dvh` on the skeletons: performance 96, accessibility 96, CLS 0, FCP 1.0 s, LCP 1.0 s, TBT 230 ms, speed index 1.2 s, 0 shifts. A Lighthouse run of the pre-fix build was not captured.
+
+Cause 4 — the production pool was not stored on `globalThis`. `Max_used_connections` 13 with `connectionLimit` 10 fits a second pool from a duplicated server bundle. It was not the tap-freeze. The pool is now reused in production.
+
+Homepage initial assets after the fix: 15 files, 931521 bytes uncompressed. The `motion` chunk is not in that document (the FAQ accordion no longer imports it). Prefetch of `/login` can still download it.
 
 ## Last check results (lint / typecheck / test / build)
+- Freeze fix (2026-12-27 18:38 UTC): lint OK · typecheck OK · unit 74/74 · build OK (Next.js 16.5.3). Integration and e2e not re-run. Live standalone restarted; health ok. Lighthouse mobile after the skeleton height fix: performance 96, accessibility 96.
 - Phase 14.6 (2026-12-27 18:05 UTC): lint OK · typecheck OK · unit 71/71 · build OK (Next.js 16.5.3). E2E re-run of the two logout failures: 2/2 passed after portaling overlays above the bottom nav. Screenshots at 375/430/1440: no horizontal overflow. `eps-topik` and `exam-mysql-1` restarted; `/api/health` returned `{"status":"ok","database":"ok"}`.
 - Phase 13.10 (2026-12-27 16:37 UTC): lint OK · typecheck OK · unit 71/71 · build OK (Next.js 16.5.3). Integration and e2e not re-run; phases 11.2 and 11.3 stay open.
 - Phase 12.6 (2026-12-27): lint OK · typecheck OK · unit 52/52 · build OK (Next.js 16.5.3). Integration and e2e not re-run in this step.
