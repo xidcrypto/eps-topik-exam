@@ -4,7 +4,7 @@ export function ExportLinks({
   kind,
   params,
 }: {
-  kind: "recap" | "attempts" | "members" | "analysis";
+  kind: "recap" | "attempts" | "members" | "analysis" | "questions";
   params?: Record<string, string | undefined | null>;
 }) {
   const qs = new URLSearchParams();
@@ -28,6 +28,12 @@ export function ExportLinks({
         href={`/api/export?${base}&format=xlsx`}
       >
         Unduh Excel
+      </a>
+      <a
+        className={buttonClassName({ variant: "outline", size: "sm" })}
+        href={`/api/export?${base}&format=pdf`}
+      >
+        Unduh PDF
       </a>
     </div>
   );

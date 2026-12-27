@@ -302,6 +302,8 @@ export async function listAdminAttempts(input: {
   status?: "submitted" | "expired" | "in_progress" | "all";
   from?: string | null;
   to?: string | null;
+  sort?: "started" | "submitted" | "score";
+  dir?: "asc" | "desc";
 }) {
   const page = Math.max(1, input.page ?? 1);
   const pageSize = Math.min(100, Math.max(1, input.pageSize ?? 20));
@@ -322,10 +324,29 @@ export async function listAdminAttempts(input: {
     const term = `%${input.q.trim()}%`;
     filters.push(or(like(users.name, term), like(users.email, term), like(attempts.packageTitle, term))!);
   }
+  if (input.result === "pass") {
+    filters.push(sql`JSON_UNQUOTE(JSON_EXTRACT(${attempts.scores}, '$.passed')) = 'true'`);
+  }
+  if (input.result === "fail") {
+    filters.push(sql`JSON_UNQUOTE(JSON_EXTRACT(${attempts.scores}, '$.passed')) = 'false'`);
+  }
 
   const where = and(...filters);
+  const direction = input.dir === "asc" ? asc : desc;
+  const scoreExpr = sql`CAST(JSON_UNQUOTE(JSON_EXTRACT(${attempts.scores}, '$.total')) AS DECIMAL(12,2))`;
+  const order =
+    input.sort === "score"
+      ? direction(scoreExpr)
+      : input.sort === "submitted"
+        ? direction(attempts.submittedAt)
+        : direction(attempts.startedAt);
 
-  const base = db
+  const [totalRow] = await db
+    .select({ total: count() })
+    .from(attempts)
+    .innerJoin(users, eq(users.id, attempts.userId))
+    .where(where);
+  const pageRows = await db
     .select({
       id: attempts.id,
       packageId: attempts.packageId,
@@ -341,30 +362,36 @@ export async function listAdminAttempts(input: {
     })
     .from(attempts)
     .innerJoin(users, eq(users.id, attempts.userId))
-    .where(where);
+    .where(where)
+    .orderBy(order)
+    .limit(pageSize)
+    .offset((page - 1) * pageSize);
 
-  const rows = await base.orderBy(desc(attempts.startedAt)).limit(500);
-  let filtered = rows;
-  if (input.result === "pass") filtered = rows.filter((r) => r.scores?.passed === true);
-  if (input.result === "fail") filtered = rows.filter((r) => r.scores?.passed === false);
-
-  const total = filtered.length;
-  const pageRows = filtered.slice((page - 1) * pageSize, page * pageSize);
-
-  const ranking = filtered
-    .filter((r) => r.scores && r.mode === "simulation")
-    .sort((a, b) => (b.scores!.total - a.scores!.total) || ((a.submittedAt?.getTime() ?? 0) - (b.submittedAt?.getTime() ?? 0)))
-    .slice(0, 20)
-    .map((r, index) => ({
-      rank: index + 1,
-      attemptId: r.id,
-      userName: r.userName,
-      userEmail: r.userEmail,
-      packageTitle: r.packageTitle,
-      total: r.scores!.total,
-      passed: r.scores!.passed,
-      submittedAt: r.submittedAt?.toISOString() ?? null,
-    }));
+  const rankingRows = await db
+    .select({
+      id: attempts.id,
+      packageTitle: attempts.packageTitle,
+      scores: attempts.scores,
+      submittedAt: attempts.submittedAt,
+      userName: users.name,
+      userEmail: users.email,
+    })
+    .from(attempts)
+    .innerJoin(users, eq(users.id, attempts.userId))
+    .where(and(where, eq(attempts.mode, "simulation"), sql`${attempts.scores} IS NOT NULL`))
+    .orderBy(desc(scoreExpr))
+    .limit(20);
+  const ranking = rankingRows.map((r, index) => ({
+    rank: index + 1,
+    attemptId: r.id,
+    userName: r.userName,
+    userEmail: r.userEmail,
+    packageTitle: r.packageTitle,
+    total: r.scores!.total,
+    passed: r.scores!.passed,
+    submittedAt: r.submittedAt?.toISOString() ?? null,
+  }));
+  const total = Number(totalRow?.total ?? 0);
 
   const packageOptions = await db
     .select({ id: packages.id, title: packages.title })
@@ -470,6 +497,8 @@ export async function listMembers(input: {
   q?: string;
   active?: "all" | "yes" | "no";
   role?: "all" | "member" | "admin";
+  sort?: "created" | "name" | "email";
+  dir?: "asc" | "desc";
 }) {
   const page = Math.max(1, input.page ?? 1);
   const pageSize = Math.min(100, Math.max(1, input.pageSize ?? 20));
@@ -496,7 +525,11 @@ export async function listMembers(input: {
     })
     .from(users)
     .where(where)
-    .orderBy(desc(users.createdAt))
+    .orderBy(
+      (input.dir === "asc" ? asc : desc)(
+        input.sort === "name" ? users.name : input.sort === "email" ? users.email : users.createdAt,
+      ),
+    )
     .limit(pageSize)
     .offset((page - 1) * pageSize);
 

@@ -1,6 +1,6 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
-import { and, asc, count, desc, eq, inArray, isNotNull, ne, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import { lockEnabled, packageConfigFromExamSettings, type PackageConfig } from "@/lib/package-config";
 import { shouldAutoSubmitFromViolations, type ViolationType } from "@/lib/exam-lock";
 import type { AttemptHistoryItem, StudentAttemptView } from "@/lib/exam-types";
@@ -42,7 +42,10 @@ function sortSnapshot(snapshot: AttemptSnapshotQuestion[]) {
 }
 
 async function loadPublishedPackageQuestions(packageId: string) {
-  const [pack] = await db.select().from(packages).where(and(eq(packages.id, packageId), eq(packages.status, "published")));
+  const [pack] = await db
+    .select()
+    .from(packages)
+    .where(and(eq(packages.id, packageId), eq(packages.status, "published"), isNull(packages.deletedAt)));
   if (!pack) return null;
 
   const linked = await db
@@ -55,6 +58,7 @@ async function loadPublishedPackageQuestions(packageId: string) {
       imageId: questions.imageId,
       audioId: questions.audioId,
       status: questions.status,
+      deletedAt: questions.deletedAt,
       categoryId: categories.id,
       categoryName: categories.name,
       section: categories.section,
@@ -65,7 +69,7 @@ async function loadPublishedPackageQuestions(packageId: string) {
     .where(eq(packageQuestions.packageId, packageId))
     .orderBy(asc(packageQuestions.position));
 
-  const published = linked.filter((row) => row.status === "published");
+  const published = linked.filter((row) => row.status === "published" && !row.deletedAt);
   if (!published.length) return { pack, snapshot: [] as AttemptSnapshotQuestion[] };
 
   const optionRows = await db
@@ -461,7 +465,7 @@ export async function startCategoryPractice(input: {
     })
     .from(questions)
     .innerJoin(categories, eq(categories.id, questions.categoryId))
-    .where(and(eq(questions.categoryId, input.categoryId), eq(questions.status, "published")))
+    .where(and(eq(questions.categoryId, input.categoryId), eq(questions.status, "published"), isNull(questions.deletedAt)))
     .orderBy(asc(questions.createdAt))
     .limit(40);
 
@@ -1158,7 +1162,10 @@ export async function listPracticeCategories() {
       questionCount: sql<number>`count(${questions.id})`,
     })
     .from(categories)
-    .innerJoin(questions, and(eq(questions.categoryId, categories.id), eq(questions.status, "published")))
+    .innerJoin(
+      questions,
+      and(eq(questions.categoryId, categories.id), eq(questions.status, "published"), isNull(questions.deletedAt)),
+    )
     .groupBy(categories.id, categories.name, categories.section)
     .having(sql`count(${questions.id}) > 0`)
     .orderBy(asc(categories.section), asc(categories.name));

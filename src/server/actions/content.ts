@@ -17,9 +17,11 @@ import {
   deletePackage,
   deleteQuestion,
   importCsvRows,
+  restoreQuestions,
   savePackage,
   saveQuestion,
   setQuestionStatus,
+  softDeleteQuestions,
 } from "@/server/services/content";
 import { deleteMedia, saveUploadedMedia } from "@/server/services/media";
 import { DEFAULT_PACKAGE_CONFIG } from "@/lib/package-config";
@@ -98,10 +100,32 @@ export async function saveQuestionAction(existingId: string | undefined, _prev: 
 export async function deleteQuestionAction(formData: FormData) {
   const admin = await guardMutation();
   const id = formString(formData, "id");
+  if (formString(formData, "restore") === "1") {
+    await restoreQuestions([id], admin.id);
+    revalidatePath("/admin/questions");
+    redirect("/admin/questions?trash=1");
+  }
   const result = await deleteQuestion(id, admin.id);
   if (!result.ok) throw new Error(result.message);
   revalidatePath("/admin/questions");
   redirect("/admin/questions");
+}
+
+export async function bulkQuestionsAction(formData: FormData) {
+  const admin = await guardMutation();
+  const intent = formString(formData, "intent");
+  const ids = formData.getAll("ids").filter((value): value is string => typeof value === "string" && value.length > 0);
+  if (intent === "delete") {
+    if (formString(formData, "confirmPhrase") !== "HAPUS") {
+      throw new Error("Ketik HAPUS untuk menghapus soal.");
+    }
+    await softDeleteQuestions(ids, admin.id);
+  } else if (intent === "restore") {
+    await restoreQuestions(ids, admin.id);
+  } else {
+    throw new Error("Tindakan tidak dikenal.");
+  }
+  revalidatePath("/admin/questions");
 }
 
 export async function setQuestionStatusAction(formData: FormData) {

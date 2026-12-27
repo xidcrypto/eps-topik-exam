@@ -1,7 +1,7 @@
 # Progress
-Last updated: 2026-12-27 16:55 UTC
+Last updated: 2026-12-27 17:10 UTC
 Current phase: 13 — Admin SaaS
-Next step: 13.5 Reusable data table with URL filters, bulk actions, and CSV/XLSX/PDF export.
+Next step: 13.6 Question editor with live preview, autosave draft, duplicate, and version history.
 
 ## Phases
 - [x] 1 Setup
@@ -49,7 +49,7 @@ Next step: 13.5 Reusable data table with URL filters, bulk actions, and CSV/XLSX
 - [x] 13.2 Schema: soft delete, question revisions, indexes for 100k attempts
 - [x] 13.3 Layout: grouped collapsible sidebar, sticky header, breadcrumbs, notifications, profile, mobile drawer
 - [x] 13.4 Overview: KPI deltas, sparklines, charts, live exams, attention, date presets
-- [ ] 13.5 Reusable data table: server search/sort/page, column visibility, bulk actions, CSV/XLSX/PDF
+- [x] 13.5 Reusable data table: server search/sort/page, column visibility, bulk actions, CSV/XLSX/PDF
 - [ ] 13.6 Question editor: live preview, autosave draft, duplicate, version history
 - [ ] 13.7 Media library (player, unused) and CSV/XLSX import wizard
 - [ ] 13.8 Package builder drag-and-drop, member profile, printable report and practice certificate

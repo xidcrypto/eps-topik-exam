@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildExportBody, sanitizeExportCell, toCsv } from "@/lib/export";
+import { toPdf } from "@/lib/pdf";
 import { addCalendarDays, dateKeyInTimeZone, dayBoundsUtc, parseDateKey } from "@/lib/datetime";
 
 describe("export sanitization", () => {
@@ -15,6 +16,13 @@ describe("export sanitization", () => {
     const csv = toCsv([['say "hi"', "ok"]], ["A", "B"]);
     expect(csv.startsWith("\uFEFF")).toBe(true);
     expect(csv).toContain('"say ""hi"""');
+  });
+
+  it("builds a pdf that prefixes formula-like cells", () => {
+    const text = Buffer.from(toPdf({ title: "Hasil", headers: ["Name"], rows: [["=cmd"]] })).toString("latin1");
+    expect(text.startsWith("%PDF-1.4")).toBe(true);
+    expect(text).toContain("('=cmd)");
+    expect(text).not.toContain("( =cmd)");
   });
 
   it("builds spreadsheet ml without raw formulas", () => {

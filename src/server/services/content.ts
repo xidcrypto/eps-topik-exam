@@ -1,6 +1,6 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
-import { and, asc, count, desc, eq, inArray, like, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, isNull, isNotNull, like, or, sql } from "drizzle-orm";
 import { previewCsvImport } from "@/lib/csv";
 import {
   categorySchema,
@@ -74,15 +74,19 @@ export async function listQuestions(filters: {
   section?: "reading" | "listening";
   page?: number;
   pageSize?: number;
+  sort?: "updated" | "prompt" | "status";
+  dir?: "asc" | "desc";
+  trash?: boolean;
 } = {}) {
   const page = Math.max(filters.page ?? 1, 1);
   const pageSize = Math.min(Math.max(filters.pageSize ?? 20, 1), 100);
-  const conditions = [];
+  const conditions = [filters.trash ? isNotNull(questions.deletedAt) : isNull(questions.deletedAt)];
   if (filters.status) conditions.push(eq(questions.status, filters.status));
   if (filters.section) conditions.push(eq(categories.section, filters.section));
   if (filters.q?.trim()) {
     const term = `%${filters.q.trim()}%`;
-    conditions.push(or(like(questions.prompt, term), like(categories.name, term)));
+    const match = or(like(questions.prompt, term), like(categories.name, term));
+    if (match) conditions.push(match);
   }
   const where = conditions.length ? and(...conditions) : undefined;
 
@@ -106,7 +110,11 @@ export async function listQuestions(filters: {
     .from(questions)
     .innerJoin(categories, eq(categories.id, questions.categoryId))
     .where(where)
-    .orderBy(desc(questions.updatedAt))
+    .orderBy(
+      (filters.dir === "asc" ? asc : desc)(
+        filters.sort === "prompt" ? questions.prompt : filters.sort === "status" ? questions.status : questions.updatedAt,
+      ),
+    )
     .limit(pageSize)
     .offset((page - 1) * pageSize);
 
@@ -253,12 +261,69 @@ export async function saveQuestion(
 }
 
 export async function deleteQuestion(id: string, actorId: string) {
-  const [linked] = await db.select({ packageId: packageQuestions.packageId })
-    .from(packageQuestions).where(eq(packageQuestions.questionId, id)).limit(1);
-  if (linked) return { ok: false as const, message: "Soal masih ada di paket. Lepas dari paket dulu." };
-  await db.delete(questions).where(eq(questions.id, id));
-  await writeAuditLog({ actorId, action: "question.delete", target: id });
-  return { ok: true as const };
+  return softDeleteQuestions([id], actorId).then((result) =>
+    result.deleted ? { ok: true as const } : { ok: false as const, message: result.message ?? "Soal tidak dapat dihapus." },
+  );
+}
+
+export async function softDeleteQuestions(ids: string[], actorId: string) {
+  const unique = [...new Set(ids)].slice(0, 100);
+  if (!unique.length) return { deleted: 0, skipped: 0, message: "Tidak ada soal yang dipilih." };
+  const linked = await db
+    .select({ questionId: packageQuestions.questionId })
+    .from(packageQuestions)
+    .where(inArray(packageQuestions.questionId, unique));
+  const blocked = new Set(linked.map((row) => row.questionId));
+  const removable = unique.filter((id) => !blocked.has(id));
+  if (removable.length) {
+    const before = await db
+      .select({ id: questions.id, status: questions.status, deletedAt: questions.deletedAt })
+      .from(questions)
+      .where(inArray(questions.id, removable));
+    const now = new Date();
+    await db
+      .update(questions)
+      .set({ deletedAt: now, status: "draft", updatedAt: now })
+      .where(and(inArray(questions.id, removable), isNull(questions.deletedAt)));
+    await writeAuditLog({
+      actorId,
+      action: "question.soft_delete",
+      target: removable.join(",").slice(0, 240),
+      meta: {
+        before: before.map((row) => ({ id: row.id, status: row.status, deletedAt: row.deletedAt?.toISOString() ?? null })),
+        after: { deletedAt: now.toISOString(), status: "draft" },
+      },
+    });
+  }
+  return {
+    deleted: removable.length,
+    skipped: blocked.size,
+    message: blocked.size ? "Soal yang masih ada di paket tidak dihapus." : undefined,
+  };
+}
+
+export async function restoreQuestions(ids: string[], actorId: string) {
+  const unique = [...new Set(ids)].slice(0, 100);
+  if (!unique.length) return { restored: 0 };
+  const before = await db
+    .select({ id: questions.id, deletedAt: questions.deletedAt })
+    .from(questions)
+    .where(and(inArray(questions.id, unique), isNotNull(questions.deletedAt)));
+  if (!before.length) return { restored: 0 };
+  await db
+    .update(questions)
+    .set({ deletedAt: null, updatedAt: new Date() })
+    .where(inArray(questions.id, before.map((row) => row.id)));
+  await writeAuditLog({
+    actorId,
+    action: "question.restore",
+    target: before.map((row) => row.id).join(",").slice(0, 240),
+    meta: {
+      before: before.map((row) => ({ id: row.id, deletedAt: row.deletedAt?.toISOString() ?? null })),
+      after: { deletedAt: null },
+    },
+  });
+  return { restored: before.length };
 }
 
 export async function setQuestionStatus(id: string, status: "draft" | "published", actorId: string) {
@@ -278,8 +343,8 @@ export async function setQuestionStatus(id: string, status: "draft" | "published
   return { ok: true as const };
 }
 
-export async function listPackages(filters: { status?: "draft" | "published"; q?: string } = {}) {
-  const conditions = [];
+export async function listPackages(filters: { status?: "draft" | "published"; q?: string; trash?: boolean } = {}) {
+  const conditions = [filters.trash ? isNotNull(packages.deletedAt) : isNull(packages.deletedAt)];
   if (filters.status) conditions.push(eq(packages.status, filters.status));
   if (filters.q?.trim()) conditions.push(like(packages.title, `%${filters.q.trim()}%`));
   const where = conditions.length ? and(...conditions) : undefined;
@@ -463,10 +528,16 @@ export async function importCsvRows(text: string, actorId: string): Promise<CsvI
 }
 
 export async function getAdminContentStats() {
-  const [questionStats] = await db.select({ total: count() }).from(questions);
-  const [publishedQuestions] = await db.select({ total: count() }).from(questions).where(eq(questions.status, "published"));
-  const [packageStats] = await db.select({ total: count() }).from(packages);
-  const [publishedPackages] = await db.select({ total: count() }).from(packages).where(eq(packages.status, "published"));
+  const [questionStats] = await db.select({ total: count() }).from(questions).where(isNull(questions.deletedAt));
+  const [publishedQuestions] = await db
+    .select({ total: count() })
+    .from(questions)
+    .where(and(eq(questions.status, "published"), isNull(questions.deletedAt)));
+  const [packageStats] = await db.select({ total: count() }).from(packages).where(isNull(packages.deletedAt));
+  const [publishedPackages] = await db
+    .select({ total: count() })
+    .from(packages)
+    .where(and(eq(packages.status, "published"), isNull(packages.deletedAt)));
   const [categoryStats] = await db.select({ total: count() }).from(categories);
   const [mediaStats] = await db.select({ total: count() }).from(media);
   return {

@@ -90,16 +90,18 @@ function xmlEscape(value: string): string {
     .replace(/'/g, "&apos;");
 }
 
-export type ExportFormat = "csv" | "xlsx";
+export type ExportFormat = "csv" | "xlsx" | "pdf";
 
 export function exportContentType(format: ExportFormat): string {
-  return format === "csv"
-    ? "text/csv; charset=utf-8"
-    : "application/vnd.ms-excel; charset=utf-8";
+  if (format === "csv") return "text/csv; charset=utf-8";
+  if (format === "pdf") return "application/pdf";
+  return "application/vnd.ms-excel; charset=utf-8";
 }
 
 export function exportExtension(format: ExportFormat): string {
-  return format === "csv" ? "csv" : "xls";
+  if (format === "csv") return "csv";
+  if (format === "pdf") return "pdf";
+  return "xls";
 }
 
 export function buildExportBody(
