@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useActionState, useMemo, useState } from "react";
+import { motion, useReducedMotion } from "motion/react";
 import { resetSettingsAction, saveSettingsAction, type SettingsActionState } from "@/server/actions/settings";
 import { settingsGroups, type AppSettings, type SettingsGroup } from "@/lib/settings/schema";
 import { UnsavedGuard } from "@/components/ui/unsaved-guard";
@@ -52,6 +53,7 @@ export function SettingsForm({ initial }: { initial: AppSettings }) {
   const tab: SettingsGroup = isSettingsTab(requested) ? requested : "general";
   const [draft, setDraft] = useState<AppSettings>(initial);
   const [saveState, saveAction, savePending] = useActionState(saveSettingsAction, initialState);
+  const reduceMotion = useReducedMotion();
   const resetConfirm = useFormConfirm();
   const dirty = JSON.stringify(draft) !== JSON.stringify(initial);
   const [resetState, resetAction, resetPending] = useActionState(resetSettingsAction, initialState);
@@ -78,11 +80,22 @@ export function SettingsForm({ initial }: { initial: AppSettings }) {
             prefetch
             aria-current={tab === item.id ? "page" : undefined}
             className={cn(
-              "inline-flex min-h-11 items-center rounded-lg border px-3 text-sm font-medium",
-              tab === item.id ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card hover:bg-muted",
+              "relative isolate inline-flex min-h-11 items-center rounded-lg border px-3 text-sm font-medium",
+              tab === item.id
+                ? reduceMotion
+                  ? "border-primary bg-primary text-primary-foreground"
+                  : "border-transparent text-primary-foreground"
+                : "border-border bg-card hover:bg-muted",
             )}
           >
-            {item.label}
+            {tab === item.id && !reduceMotion ? (
+              <motion.span
+                layoutId="settings-tab"
+                className="absolute inset-0 rounded-lg bg-primary"
+                transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+              />
+            ) : null}
+            <span className="relative z-10">{item.label}</span>
           </Link>
         ))}
       </div>

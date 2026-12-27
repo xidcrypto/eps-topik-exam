@@ -11,6 +11,9 @@ import {
   Sparkles,
   Target,
 } from "lucide-react";
+import { AccordionList } from "@/components/motion/accordion";
+import { DecorBlobs } from "@/components/motion/decor-blobs";
+import { HoverLift, Reveal } from "@/components/motion/reveal";
 import { buttonClassName } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { pageMetadata } from "@/lib/seo";
@@ -113,9 +116,10 @@ export default async function HomePage() {
     <div className="bg-mesh">
       {/* Hero */}
       <section className="relative overflow-hidden">
+        <DecorBlobs />
         <div className="bg-grid pointer-events-none absolute inset-0 opacity-60" aria-hidden />
         <div className="relative mx-auto grid w-full max-w-6xl items-center gap-10 px-4 py-14 sm:px-6 sm:py-20 lg:grid-cols-[1.15fr_0.85fr] lg:gap-14">
-          <div className="animate-fade-up space-y-6">
+          <Reveal className="space-y-6">
             <p className="inline-flex items-center gap-2 rounded-full border border-border/80 bg-card/80 px-3 py-1.5 text-xs font-semibold uppercase tracking-[0.18em] text-primary shadow-[var(--shadow-xs)]">
               <Sparkles className="h-3.5 w-3.5" aria-hidden />
               {appearance.landingEyebrow}
@@ -155,13 +159,11 @@ export default async function HomePage() {
                 Bukan situs resmi HRD Korea
               </li>
             </ul>
-          </div>
+          </Reveal>
 
           {appearance.showExamFormat ? (
-            <Card
-              className="animate-fade-up border-primary/15 bg-card/95"
-              style={{ animationDelay: "80ms" }}
-            >
+            <Reveal delay={0.08}>
+            <Card className="surface-glass border-primary/15 bg-card/80 shadow-[var(--shadow-lift)] backdrop-blur-xl">
               <CardHeader>
                 <div className="mb-1 inline-flex h-10 w-10 items-center justify-center rounded-xl bg-primary-soft text-primary">
                   <Clock3 className="h-5 w-5" aria-hidden />
@@ -212,6 +214,7 @@ export default async function HomePage() {
                 ) : null}
               </CardContent>
             </Card>
+            </Reveal>
           ) : null}
         </div>
       </section>
@@ -254,17 +257,17 @@ export default async function HomePage() {
             {features.map((feature, index) => {
               const Icon = feature.icon;
               return (
-                <article
-                  key={feature.title}
-                  className="group surface-card animate-fade-up p-5 transition hover:-translate-y-0.5 hover:shadow-[var(--shadow-lift)] sm:p-6"
-                  style={{ animationDelay: `${80 + index * 40}ms` }}
-                >
-                  <div className="mb-4 inline-flex h-11 w-11 items-center justify-center rounded-xl bg-primary-soft text-primary transition group-hover:scale-105">
-                    <Icon className="h-5 w-5" aria-hidden />
-                  </div>
-                  <h3 className="text-lg font-semibold">{feature.title}</h3>
-                  <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{feature.body}</p>
-                </article>
+                <HoverLift key={feature.title} className="h-full">
+                  <Reveal delay={index * 0.04} className="h-full">
+                    <article className="surface-card h-full p-5 sm:p-6">
+                      <div className="mb-4 inline-flex h-11 w-11 items-center justify-center rounded-xl bg-primary-soft text-primary">
+                        <Icon className="h-5 w-5" aria-hidden />
+                      </div>
+                      <h3 className="text-lg font-semibold">{feature.title}</h3>
+                      <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{feature.body}</p>
+                    </article>
+                  </Reveal>
+                </HoverLift>
               );
             })}
           </div>
@@ -282,11 +285,15 @@ export default async function HomePage() {
             </p>
           </div>
           <ol className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {steps.map((item) => (
-              <li key={item.step} className="relative rounded-[var(--radius)] border border-border bg-background p-5 shadow-[var(--shadow-xs)]">
-                <span className="text-xs font-bold tracking-widest text-primary">{item.step}</span>
-                <h3 className="mt-2 text-base font-semibold">{item.title}</h3>
-                <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{item.body}</p>
+            {steps.map((item, index) => (
+              <li key={item.step} className="h-full">
+                <Reveal delay={index * 0.04} className="h-full">
+                  <div className="relative h-full rounded-[var(--radius)] border border-border bg-background p-5 shadow-[var(--shadow-xs)]">
+                    <span className="text-xs font-bold tracking-widest text-primary">{item.step}</span>
+                    <h3 className="mt-2 text-base font-semibold">{item.title}</h3>
+                    <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{item.body}</p>
+                  </div>
+                </Reveal>
               </li>
             ))}
           </ol>
@@ -316,9 +323,11 @@ export default async function HomePage() {
           </div>
         ) : (
           <ul className="mt-8 grid gap-4 sm:grid-cols-2">
-            {packages.map((pack) => (
+            {packages.map((pack, index) => (
               <li key={pack.id}>
-                <Card className="h-full transition hover:shadow-[var(--shadow-lift)]">
+                <HoverLift className="h-full">
+                <Reveal delay={index * 0.04} className="h-full">
+                <Card className="h-full">
                   <CardHeader>
                     <CardTitle className="text-xl">{pack.title}</CardTitle>
                     {pack.description ? (
@@ -349,6 +358,8 @@ export default async function HomePage() {
                     </Link>
                   </CardContent>
                 </Card>
+                </Reveal>
+                </HoverLift>
               </li>
             ))}
           </ul>
@@ -369,28 +380,11 @@ export default async function HomePage() {
                 Buka FAQ lengkap
               </Link>
             </div>
-            <div className="space-y-3">
+            <div>
               {faqItems.length === 0 ? (
                 <p className="text-sm text-muted-foreground">Belum ada FAQ yang dikonfigurasi.</p>
               ) : (
-                faqItems.map((item) => (
-                  <details
-                    key={item.q}
-                    className="group rounded-[var(--radius)] border border-border bg-background open:shadow-[var(--shadow-sm)]"
-                  >
-                    <summary className="cursor-pointer list-none px-5 py-4 font-semibold marker:content-none [&::-webkit-details-marker]:hidden">
-                      <span className="flex items-center justify-between gap-3">
-                        {item.q}
-                        <span className="text-muted-foreground transition group-open:rotate-45" aria-hidden>
-                          +
-                        </span>
-                      </span>
-                    </summary>
-                    <p className="border-t border-border px-5 py-4 text-sm leading-relaxed text-muted-foreground whitespace-pre-wrap">
-                      {item.a}
-                    </p>
-                  </details>
-                ))
+                <AccordionList items={faqItems} />
               )}
             </div>
           </div>

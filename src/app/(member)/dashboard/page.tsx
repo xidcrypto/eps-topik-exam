@@ -9,6 +9,9 @@ import {
   TrendingUp,
 } from "lucide-react";
 import { ScoreTrend } from "@/components/member/score-trend";
+import { ScaleBar } from "@/components/motion/bars";
+import { CountUp } from "@/components/motion/count-up";
+import { Reveal } from "@/components/motion/reveal";
 import { StartPackageAttemptForm } from "@/components/exam/start-attempt-form";
 import { Badge } from "@/components/ui/badge";
 import { buttonClassName } from "@/components/ui/button";
@@ -120,38 +123,62 @@ export default async function DashboardPage() {
 
         {/* Stats row */}
         <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <Reveal>
           <Card>
             <CardHeader className="pb-2">
               <CardDescription>Total selesai</CardDescription>
-              <CardTitle className="text-3xl tabular-nums">{history.total}</CardTitle>
+              <CardTitle className="text-3xl tabular-nums">
+                <CountUp value={history.total} />
+              </CardTitle>
             </CardHeader>
             <CardContent className="text-xs text-muted-foreground">Simulasi & latihan</CardContent>
           </Card>
+          </Reveal>
+          <Reveal delay={0.04}>
           <Card>
             <CardHeader className="pb-2">
               <CardDescription>Rata-rata skor</CardDescription>
               <CardTitle className="text-3xl tabular-nums">
-                {avgPercent != null ? `${Math.round(avgPercent)}%` : "—"}
+                {avgPercent != null ? (
+                  <>
+                    <CountUp value={Math.round(avgPercent)} />%
+                  </>
+                ) : (
+                  "—"
+                )}
               </CardTitle>
             </CardHeader>
             <CardContent className="text-xs text-muted-foreground">Dari sesi dengan nilai</CardContent>
           </Card>
+          </Reveal>
+          <Reveal delay={0.08}>
           <Card>
             <CardHeader className="pb-2">
               <CardDescription>Skor terbaik</CardDescription>
               <CardTitle className="text-3xl tabular-nums text-success">
-                {bestPercent != null ? `${Math.round(bestPercent)}%` : "—"}
+                {bestPercent != null ? (
+                  <>
+                    <CountUp value={Math.round(bestPercent)} />%
+                  </>
+                ) : (
+                  "—"
+                )}
               </CardTitle>
             </CardHeader>
             <CardContent className="text-xs text-muted-foreground">Persentase dari nilai maks</CardContent>
           </Card>
+          </Reveal>
+          <Reveal delay={0.12}>
           <Card>
             <CardHeader className="pb-2">
               <CardDescription>Sesi aktif</CardDescription>
-              <CardTitle className="text-3xl tabular-nums">{activeAttempts.length}</CardTitle>
+              <CardTitle className="text-3xl tabular-nums">
+                <CountUp value={activeAttempts.length} />
+              </CardTitle>
             </CardHeader>
             <CardContent className="text-xs text-muted-foreground">Dapat dilanjutkan kapan saja</CardContent>
           </Card>
+          </Reveal>
         </section>
 
         <div className="grid gap-6 lg:grid-cols-[1.1fr_0.9fr]">
@@ -203,11 +230,8 @@ export default async function DashboardPage() {
                       <p className="mt-0.5 text-xs text-muted-foreground">
                         {row.section === "reading" ? "Membaca" : "Mendengar"} · {row.correct}/{row.total} benar
                       </p>
-                      <div className="mt-2 h-2 overflow-hidden rounded-full bg-muted">
-                        <div
-                          className="h-full rounded-full bg-primary transition-all"
-                          style={{ width: `${Math.max(4, Math.round(row.rate * 100))}%` }}
-                        />
+                      <div className="mt-2">
+                        <ScaleBar percent={Math.round(row.rate * 100)} />
                       </div>
                     </li>
                   ))}

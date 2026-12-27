@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { ArrowRight, BookOpen, History } from "lucide-react";
+import { ScaleBar } from "@/components/motion/bars";
 import { ScoreReveal } from "@/components/results/score-reveal";
 import { Badge } from "@/components/ui/badge";
 import { buttonClassName } from "@/components/ui/button";
@@ -112,11 +113,8 @@ export default async function ResultsPage({ params }: PageProps) {
                           {got}/{max}
                         </p>
                       </div>
-                      <div className="mt-3 h-2.5 overflow-hidden rounded-full bg-muted">
-                        <div
-                          className="h-full rounded-full bg-primary transition-all"
-                          style={{ width: `${Math.max(2, pct)}%` }}
-                        />
+                      <div className="mt-3">
+                        <ScaleBar percent={pct} />
                       </div>
                       <p className="mt-1 text-xs text-muted-foreground">{pct}%</p>
                     </div>

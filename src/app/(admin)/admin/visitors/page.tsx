@@ -2,6 +2,7 @@ import { DateRangeFilter } from "@/components/admin/date-range-filter";
 import { PurgeVisitorsButton } from "@/components/admin/purge-visitors-button";
 import { Badge } from "@/components/ui/badge";
 import { formatInTimeZone } from "@/lib/datetime";
+import { ColumnBars, ScaleBar } from "@/components/motion/bars";
 import { pageMetadata } from "@/lib/seo";
 import { resolveDateRange } from "@/server/services/admin-reports";
 import { getSettingsGroup } from "@/server/services/settings";
@@ -42,12 +43,7 @@ function BarList({
                 <span className="truncate font-medium">{String(item[labelKey])}</span>
                 <span className="text-muted-foreground">{item.total}</span>
               </div>
-              <div className="h-2 overflow-hidden rounded-full bg-muted">
-                <div
-                  className="h-full rounded-full bg-primary/80"
-                  style={{ width: `${(item.total / max) * 100}%` }}
-                />
-              </div>
+              <ScaleBar percent={(item.total / max) * 100} className="bg-primary/80" />
             </li>
           ))
         )}
@@ -64,7 +60,7 @@ export default async function AdminVisitorsPage({ searchParams }: PageProps) {
     listRecentPageViews(40),
     getSettingsGroup("visitors"),
   ]);
-  const maxViews = Math.max(1, ...dash.trend.map((t) => t.pageViews));
+
 
   return (
     <section className="space-y-6">
@@ -102,20 +98,15 @@ export default async function AdminVisitorsPage({ searchParams }: PageProps) {
 
       <div className="surface-card space-y-4 p-5">
         <h2 className="text-lg font-semibold">Tren tayangan</h2>
-        <div className="flex h-36 items-end gap-1 overflow-x-auto pb-6">
-          {dash.trend.map((point) => (
-            <div key={point.date} className="flex min-w-[1.75rem] flex-1 flex-col items-center gap-1">
-              <div
-                className="w-full rounded-t bg-primary/80"
-                style={{ height: `${Math.max(4, (point.pageViews / maxViews) * 100)}%` }}
-                title={`${point.date}: ${point.pageViews} tayangan · ${point.uniqueVisitors} unik`}
-              />
-              <span className="origin-top-left rotate-[-55deg] whitespace-nowrap text-[10px] text-muted-foreground">
-                {point.date.slice(5)}
-              </span>
-            </div>
-          ))}
-        </div>
+        <ColumnBars
+          className="bg-primary/80"
+          items={dash.trend.map((point) => ({
+            key: point.date,
+            label: point.date.slice(5),
+            value: point.pageViews,
+            title: `${point.date}: ${point.pageViews} tayangan · ${point.uniqueVisitors} unik`,
+          }))}
+        />
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">

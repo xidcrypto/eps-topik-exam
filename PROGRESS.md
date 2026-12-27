@@ -1,7 +1,7 @@
 # Progress
-Last updated: 2026-12-27 17:20 UTC
+Last updated: 2026-12-27 17:45 UTC
 Current phase: 12 — Light theme, SPA, overlays, motion
-Next step: 12.5 Motion effects: stagger, hover, counters, confetti; blobs/glass on landing and login only.
+Next step: 12.6 Run lint, typecheck, test, and build; record real results.
 
 ## Phases
 - [x] 1 Setup
@@ -40,7 +40,7 @@ Next step: 12.5 Motion effects: stagger, hover, counters, confetti; blobs/glass 
 - [x] 12.2 SPA: persistent chrome, view transitions, progress bar, prefetch, suspense, scroll restore
 - [x] 12.3 Optimistic safe actions with rollback; URL filters already used; instant exam questions
 - [x] 12.4 Overlays: focus trap, back-closes, drawer, sheet, command palette, tooltip, lightbox, unsaved warn, locked exam confirms
-- [ ] 12.5 Motion: stagger, hover, counters, confetti, blobs/glass on landing+login only; exam stays calm
+- [x] 12.5 Motion: stagger, hover, counters, confetti, blobs/glass on landing+login only; exam stays calm
 - [ ] 12.6 lint, typecheck, test, build; record real results
 
 ## Decisions
@@ -56,6 +56,7 @@ Next step: 12.5 Motion effects: stagger, hover, counters, confetti; blobs/glass 
 - Visitor theme key is `eps-theme` (`light` | `dark`). Missing key uses admin `defaultTheme`. Stored `system` is coerced to `light`.
 - Overlay history is disabled on `/exam/*` so exam lock keeps owning the back button.
 - Optimistic UI is limited to answer select and unsure flag. Submit and scores wait for the server.
+- Motion animates transform and opacity only. Chart and progress fills use scaleX/scaleY. Blobs and glass stay on landing and login/register.
 
 ## Known issues
 - Fullscreen API unsupported on some mobile browsers — full-viewport fixed layout is the fallback.

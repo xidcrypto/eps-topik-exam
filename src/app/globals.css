@@ -227,6 +227,11 @@ html[data-theme="dark"] {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+
+  button:active,
+  a:active {
+    transform: none !important;
+  }
 }
 
 html {
@@ -414,6 +419,30 @@ html[data-theme="dark"] .skeleton-shimmer {
   animation: nav-progress 900ms ease-out infinite;
 }
 
+.decor-blob {
+  position: absolute;
+  height: 16rem;
+  width: 16rem;
+  border-radius: 9999px;
+  filter: blur(42px);
+  opacity: 0.75;
+  animation: blob-drift 14s ease-in-out infinite alternate;
+}
+
+.confetti-piece {
+  animation: confetti-fall 900ms ease-out both;
+}
+
+@keyframes blob-drift {
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(14px, -12px, 0); }
+}
+
+@keyframes confetti-fall {
+  from { opacity: 1; transform: translate3d(0, 0, 0) rotate(0deg); }
+  to { opacity: 0; transform: translate3d(var(--confetti-x), 72px, 0) rotate(18deg); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-old(*),
   ::view-transition-new(*),
@@ -423,6 +452,8 @@ html[data-theme="dark"] .skeleton-shimmer {
   }
 
   .nav-progress-bar,
+  .decor-blob,
+  .confetti-piece,
   .animate-fade-up,
   .animate-fade-in,
   .animate-slide-in,

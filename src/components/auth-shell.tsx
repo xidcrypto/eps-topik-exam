@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { BookOpen, Headphones, ShieldCheck, Sparkles } from "lucide-react";
 import type { ReactNode } from "react";
+import { DecorBlobs } from "@/components/motion/decor-blobs";
+import { Reveal } from "@/components/motion/reveal";
 
 const highlights = [
   {
@@ -34,8 +36,9 @@ export function AuthShell({
   sideNote?: string;
 }) {
   return (
-    <div className="bg-mesh min-h-[calc(100dvh-8rem)]">
-      <div className="mx-auto grid w-full max-w-6xl lg:min-h-[calc(100dvh-8rem)] lg:grid-cols-2">
+    <div className="bg-mesh relative min-h-[calc(100dvh-8rem)] overflow-hidden">
+      <DecorBlobs />
+      <div className="relative mx-auto grid w-full max-w-6xl lg:min-h-[calc(100dvh-8rem)] lg:grid-cols-2">
         {/* Brand panel — desktop only */}
         <aside className="relative hidden overflow-hidden border-r border-border/60 bg-card/40 p-10 lg:flex lg:flex-col lg:justify-between">
           <div className="bg-grid pointer-events-none absolute inset-0 opacity-50" aria-hidden />
@@ -76,13 +79,13 @@ export function AuthShell({
 
         {/* Form panel */}
         <div className="flex items-center justify-center px-4 py-10 sm:px-8 sm:py-14">
-          <div className="w-full max-w-md animate-fade-up">
+          <Reveal className="w-full max-w-md">
             <div className="mb-6 lg:hidden">
               <Link href="/" className="text-sm font-semibold text-primary">
                 ← Beranda
               </Link>
             </div>
-            <section className="surface-card space-y-6 p-6 sm:p-8">
+            <section className="surface-glass space-y-6 bg-card/85 p-6 shadow-[var(--shadow-lift)] backdrop-blur-xl sm:p-8">
               <div className="space-y-2">
                 <h1 className="text-3xl font-bold tracking-tight">{title}</h1>
                 <p className="text-muted-foreground leading-relaxed">{subtitle}</p>
@@ -90,7 +93,7 @@ export function AuthShell({
               {media}
               {children}
             </section>
-          </div>
+          </Reveal>
         </div>
       </div>
     </div>

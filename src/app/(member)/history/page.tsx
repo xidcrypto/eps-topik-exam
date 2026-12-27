@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { History, Target } from "lucide-react";
+import { ScaleBar } from "@/components/motion/bars";
 import { Badge } from "@/components/ui/badge";
 import { buttonClassName } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -83,11 +84,8 @@ export default async function HistoryPage({ searchParams }: PageProps) {
                     {row.section === "reading" ? "Membaca" : "Mendengar"} · benar {row.correct}/{row.total} (
                     {percent(row.rate)})
                   </p>
-                  <div className="mt-3 h-2 overflow-hidden rounded-full bg-muted">
-                    <div
-                      className="h-full rounded-full bg-primary"
-                      style={{ width: `${Math.max(4, Math.round(row.rate * 100))}%` }}
-                    />
+                  <div className="mt-3">
+                    <ScaleBar percent={Math.round(row.rate * 100)} />
                   </div>
                 </li>
               ))}
