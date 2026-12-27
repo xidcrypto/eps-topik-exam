@@ -1,7 +1,7 @@
 # Progress
 Last updated: 2026-12-27 11:22 UTC
 Current phase: 2 — Auth and roles
-Next step: Add Argon2id password helpers, session services, durable rate limits, and authentication validation; verify with unit and isolated MySQL tests.
+Next step: Implement cookie adapters, Server Actions, Indonesian auth forms, and student/admin pages; test guarded entry points and mobile browser flows.
 
 ## Phases
 - [x] 1 Setup
@@ -14,7 +14,7 @@ Next step: Add Argon2id password helpers, session services, durable rate limits,
 - [ ] 8 Hardening and deploy
 
 ## Current phase tasks
-- [ ] Implement authentication validation, Argon2id, database sessions, and durable rate limiting.
+- [x] Implement authentication validation, Argon2id, database sessions, and durable rate limiting.
 - [ ] Add register/login/logout Server Actions, Indonesian forms, and student/admin guards.
 - [ ] Add administrator creation and registration-control CLI commands; update documentation.
 - [ ] Verify mobile auth flows, access control, lint, typecheck, tests, migrations, and production build.
@@ -31,11 +31,16 @@ Next step: Add Argon2id password helpers, session services, durable rate limits,
 - Local .env uses generated passwords, mode 0600, and is ignored by git. No default administrator is created.
 - Phase 1 seed inserts missing site settings only. Registration starts closed; sample questions belong to Phase 3.
 - Next.js automatically appended its version-specific agent guidance to AGENTS.md during verification; retained and committed it.
+- Phase 2: Argon2id uses 64 MiB memory, 3 iterations, and parallelism 1. Passwords are 12–128 characters; email is normalized, passwords are not trimmed.
+- Sessions expire after 7 days, store only SHA-256 token hashes, rotate on login, and recheck active status/current role on every lookup.
+- Durable MySQL rate limits: 10 login attempts or 3 registrations per email per 15 minutes; shared 100 attempts/minute budget bounds hashing work across rotating emails. No IP headers are trusted or stored.
+- Integration/browser tests use a separate eps_topik_test database via ignored .env.test; fixture users are removed afterward.
 
 ## Known issues
 - None identified.
 
 ## Last check results (lint / typecheck / test / build)
+- Phase 2 authentication services: lint/typecheck passed, 12 unit tests and 6 real-MySQL integration tests passed. New rate-limit migration applied to development and isolated test databases. UI/build checks pending.
 - Lint and typecheck passed.
 - Vitest: 8 tests passed (environment validation and health success/failure).
 - Database check passed: migrated tables, utf8mb4, Hangul/emoji, and UTC round-trip.
