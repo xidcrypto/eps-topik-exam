@@ -1,7 +1,7 @@
 # Progress
-Last updated: 2026-12-27 17:45 UTC
+Last updated: 2026-12-27 17:40 UTC
 Current phase: 12 — Light theme, SPA, overlays, motion
-Next step: 12.6 Run lint, typecheck, test, and build; record real results.
+Next step: Phase 12 checks are recorded. Phase 11.2 visual pass and 11.3 full suite remain open.
 
 ## Phases
 - [x] 1 Setup
@@ -15,7 +15,7 @@ Next step: 12.6 Run lint, typecheck, test, and build; record real results.
 - [x] 9 Premium UI/UX
 - [x] 10 Exam lock
 - [ ] 11 Quality
-- [ ] 12 Light theme, SPA, overlays, motion
+- [x] 12 Light theme, SPA, overlays, motion
 
 ## Current phase tasks
 ### Phase 9 — Premium UI/UX
@@ -41,7 +41,7 @@ Next step: 12.6 Run lint, typecheck, test, and build; record real results.
 - [x] 12.3 Optimistic safe actions with rollback; URL filters already used; instant exam questions
 - [x] 12.4 Overlays: focus trap, back-closes, drawer, sheet, command palette, tooltip, lightbox, unsaved warn, locked exam confirms
 - [x] 12.5 Motion: stagger, hover, counters, confetti, blobs/glass on landing+login only; exam stays calm
-- [ ] 12.6 lint, typecheck, test, build; record real results
+- [x] 12.6 lint, typecheck, test, build; record real results
 
 ## Decisions
 - Phases 9→10→11 sequential; commit after each numbered task. Phase 12 was requested before 11.2/11.3 and is implemented now; 11.2/11.3 stay open.
@@ -65,6 +65,7 @@ Next step: 12.6 Run lint, typecheck, test, and build; record real results.
 - Phase 11.2 visual review and 11.3 full check suite are not finished.
 
 ## Last check results (lint / typecheck / test / build)
+- Phase 12.6 (2026-12-27): lint OK · typecheck OK · unit 52/52 · build OK (Next.js 16.5.3). Integration and e2e not re-run in this step.
 - Phase 11.1 e2e: 7/7 passed (auth, exam lock/resume/auto-submit, health)
 - Phase 10: lint OK · typecheck OK · unit 52 · build OK (2026-12-27)
 - Phase 9: lint OK · typecheck OK · unit 49/49 · build OK

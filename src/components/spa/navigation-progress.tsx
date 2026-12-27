@@ -7,14 +7,16 @@ function isModifiedClick(event: MouseEvent) {
   return event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0;
 }
 
+function locationKey(pathname: string, search: string) {
+  return search ? `${pathname}?${search}` : pathname;
+}
+
 export function NavigationProgress() {
   const pathname = usePathname() || "/";
   const searchParams = useSearchParams();
-  const [active, setActive] = useState(false);
-
-  useEffect(() => {
-    setActive(false);
-  }, [pathname, searchParams]);
+  const here = locationKey(pathname, searchParams?.toString() ?? "");
+  const [target, setTarget] = useState<string | null>(null);
+  const active = target !== null && target !== here;
 
   useEffect(() => {
     const onClick = (event: MouseEvent) => {
@@ -30,8 +32,9 @@ export function NavigationProgress() {
         return;
       }
       if (url.origin !== window.location.origin) return;
-      if (url.pathname === window.location.pathname && url.search === window.location.search) return;
-      setActive(true);
+      const next = locationKey(url.pathname, url.search.replace(/^\?/, ""));
+      if (next === locationKey(window.location.pathname, window.location.search.replace(/^\?/, ""))) return;
+      setTarget(next);
     };
     document.addEventListener("click", onClick, true);
     return () => document.removeEventListener("click", onClick, true);

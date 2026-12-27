@@ -1,10 +1,21 @@
 "use client";
 
 import { Moon, Sun } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 import { THEME_STORAGE_KEY, themeColors, type ThemeChoice } from "@/lib/theme";
 import { buttonClassName } from "@/components/ui/button";
 import { Tooltip } from "@/components/ui/tooltip";
+
+const listeners = new Set<() => void>();
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+function currentTheme(): ThemeChoice {
+  return document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light";
+}
 
 function applyTheme(theme: ThemeChoice) {
   const root = document.documentElement;
@@ -17,32 +28,25 @@ function applyTheme(theme: ThemeChoice) {
   } catch {
     /* private mode */
   }
+  listeners.forEach((listener) => listener());
 }
 
 export function ThemeToggle({ className }: { className?: string }) {
-  const [theme, setTheme] = useState<ThemeChoice>("light");
-
-  useEffect(() => {
-    setTheme(document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light");
-  }, []);
-
+  const theme = useSyncExternalStore(subscribe, currentTheme, () => "light" as ThemeChoice);
   const next: ThemeChoice = theme === "dark" ? "light" : "dark";
-
   const label = next === "dark" ? "Ganti ke tema gelap" : "Ganti ke tema terang";
+
   return (
     <Tooltip label={label}>
-    <button
-      type="button"
-      className={buttonClassName({ variant: "ghost", size: "icon", className })}
-      aria-label={next === "dark" ? "Ganti ke tema gelap" : "Ganti ke tema terang"}
-      aria-pressed={theme === "dark"}
-      onClick={() => {
-        applyTheme(next);
-        setTheme(next);
-      }}
-    >
-      {theme === "dark" ? <Sun className="h-4 w-4" aria-hidden /> : <Moon className="h-4 w-4" aria-hidden />}
-    </button>
+      <button
+        type="button"
+        className={buttonClassName({ variant: "ghost", size: "icon", className })}
+        aria-label={label}
+        aria-pressed={theme === "dark"}
+        onClick={() => applyTheme(next)}
+      >
+        {theme === "dark" ? <Sun className="h-4 w-4" aria-hidden /> : <Moon className="h-4 w-4" aria-hidden />}
+      </button>
     </Tooltip>
   );
 }

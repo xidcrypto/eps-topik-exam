@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useReducedMotion } from "motion/react";
 
-/** Text counter. Does not animate layout; reduced motion jumps to the final value. */
+/** Text counter. Does not animate layout; reduced motion shows the final value. */
 export function CountUp({
   value,
   durationMs = 700,
@@ -14,13 +14,10 @@ export function CountUp({
   className?: string;
 }) {
   const reduce = useReducedMotion();
-  const [shown, setShown] = useState(reduce ? value : 0);
+  const [shown, setShown] = useState(0);
 
   useEffect(() => {
-    if (reduce) {
-      setShown(value);
-      return;
-    }
+    if (reduce) return;
     const start = performance.now();
     let frame = 0;
     const tick = (now: number) => {
@@ -33,5 +30,5 @@ export function CountUp({
     return () => cancelAnimationFrame(frame);
   }, [value, durationMs, reduce]);
 
-  return <span className={className}>{shown}</span>;
+  return <span className={className}>{reduce ? value : shown}</span>;
 }
