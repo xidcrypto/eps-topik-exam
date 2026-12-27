@@ -162,9 +162,64 @@ Rules:
 - Validate env with Zod at startup. Provide `.env.example`; never commit secrets.
 - Create admins with `scripts/create-admin.ts`; no default password.
 - Mobile-first, test at 375 px, touch targets at least 44 px.
-- Noto Sans KR via `next/font`; dark mode; keyboard navigation; loading, empty, and error states.
+- Typography: **Plus Jakarta Sans** for UI text; **Noto Sans KR** for Korean question content (via `next/font`). Dark mode; keyboard navigation; loading, empty, and error states.
 - Write original questions. Do not copy questions, images, or audio from official exams, books, or sites without permission.
 - Seed one sample package (20 reading + 20 listening) labeled as sample. If audio is missing, mark placeholders clearly.
+
+## 10A. Premium UI/UX (MANDATORY — whole site, UI text in Indonesian)
+Build a cohesive design system first, then apply it site-wide. Original design (not a generic template look). Stack: shadcn/ui, Tailwind, Lucide icons.
+
+### Design system
+- Color tokens derived from admin primary color (light + dark); semantic success/warning/destructive.
+- Typography scale: Plus Jakarta Sans (UI), Noto Sans KR (Korean content).
+- Spacing, radius, and shadow tokens; consistent focus rings.
+- Light and dark mode (respect settings `defaultTheme` and `prefers-color-scheme`).
+
+### Screens
+| Area | Requirements |
+|---|---|
+| Landing | Hero, features, how it works, exam packages, FAQ, footer |
+| Login | Split layout on desktop; clean card on mobile (single form for all roles) |
+| Member dashboard | Progress, score trend, weak categories, continue last attempt, recommended packages |
+| Admin | Collapsible sidebar, stat cards, charts, powerful tables |
+| Exam (CBT) | Top bar with timer + section; large Korean text; big answer cards; question number grid; flag; previous/next; font size control; image zoom; clear audio player; autosave indicator |
+| Results | Score animation, pass/fail, section breakdown, review with filters |
+
+### Quality of interaction
+- Skeletons, empty states, error states, toasts.
+- Subtle motion that respects `prefers-reduced-motion`.
+- Mobile-first from **375 px**, safe-area insets, WCAG AA contrast, Lighthouse **90+** on mobile.
+
+## 10B. Exam Lock (MANDATORY — simulation and practice)
+Hard lockdown while an attempt is active so the experience matches a real CBT.
+
+### Before start
+- Rules screen, optional audio test (listening), **Start** button with confirmation.
+
+### During attempt
+- Distraction-free layout: **no** site navbar, footer links, or exit button.
+- The only way out is **Submit**, which shows a summary of unanswered questions and requires confirmation.
+- Request fullscreen where supported; fall back to full-viewport layout (iPhone Safari).
+- Block in-app navigation and the browser back button; warn on refresh or tab close (`beforeunload`).
+- Any visit to another member page while an attempt is active **redirects back** to the attempt. **Logout is disabled**.
+- Detect tab switching and leaving fullscreen: show a warning and **log the violation on the server**.
+  - Simulation: auto-submit after the configured violation limit.
+  - Practice: warn only (no auto-submit from violations).
+- **One active attempt per member** and **one active device per attempt** (device token bound server-side).
+- Lost connection or crash: resume the same attempt; queue unsaved answers client-side. The **server timer keeps running** and auto-submits at the deadline even if the browser is closed.
+- Practice mode without a time limit has a **Finish practice** button that saves and ends it.
+
+### Admin controls (Settings → Exam + attempt tools)
+- Lock on/off per mode (`simulation` / `practice`).
+- Violation limit (simulation).
+- Admins can view violations on an attempt and **force-end** or **reset** an attempt.
+
+Schema additions (via migration): attempt device token, violation count/log, lock flags frozen into attempt config snapshot.
+
+## 10C. Quality gates for UI/UX and Exam Lock
+- Playwright tests for lock, resume, auto-submit, and mobile viewport.
+- Review every screen at **375 px** and **1440 px** in light and dark themes; fix overflow and contrast.
+- End of phase: `pnpm lint`, `typecheck`, `test`, `test:integration`, `test:e2e`, `build` — record real results in `PROGRESS.md`.
 
 ## 11. Commands
 Create these scripts in `package.json`:
@@ -193,6 +248,9 @@ Each phase ends only when its checks pass.
 | 6 | Admin: overview, recap, results, members, analysis, export, CSV import | Numbers match database |
 | 7 | Visitors, announcements, **full settings panel**, activity log | All section 7 menus work; settings apply without redeploy |
 | 8 | Hardening, E2E, deploy (`output: "standalone"`, systemd, Caddy/Nginx, backups of MySQL and `storage/`), README | Definition of Done met |
+| 9 | Premium UI/UX (section 10A): design system, landing, login, dashboards, CBT exam UI, results polish | Visual + interaction DoD for UI |
+| 10 | Exam lock (section 10B): rules screen, lockdown layout, violations, device bind, admin force-end | Lock integrity tests pass |
+| 11 | Quality (section 10C): Playwright lock/resume, 375/1440 theme review, full check suite | Lighthouse/mobile and checks green |
 
 ## 13. Checkpoint Rules (MANDATORY)
 The session can end at any moment (token or context limit), so never wait until the end of a phase to save.
@@ -229,6 +287,8 @@ Next step: <exact action, file path, command>
 ## Last check results (lint / typecheck / test / build)
 ```
 
+(Also track phases 9–11 Premium UI / Exam lock / Quality when those are active.)
+
 ## 15. Working Style
 - Write complete, runnable code: no partial snippets, `TODO`s, or dead buttons.
 - Finish one phase before starting the next.
@@ -241,6 +301,9 @@ Next step: <exact action, file path, command>
 - Tests prove answer keys do not leak, late answers are rejected, and users cannot open others' attempts.
 - Tests prove single login role redirects, member blocked from `/admin` with 403, and settings defaults/validation.
 - A fresh install works by following `README.md` alone.
+- Premium UI applied site-wide (design system, landing/login/member/admin/exam/results) with Indonesian UI copy.
+- Exam lock: rules → start → no escape except submit; violations logged; simulation auto-submit at limit; resume after refresh; one device per attempt.
+- Playwright covers lock, resume, auto-submit, and mobile viewport; screens reviewed at 375/1440 light+dark.
 
 <!-- BEGIN:nextjs-agent-rules -->
 
