@@ -1,4 +1,6 @@
 import { notFound, redirect } from "next/navigation";
+import { ExamLockGuard } from "@/components/exam/exam-lock-guard";
+import { ExamRulesScreen } from "@/components/exam/exam-rules";
 import { ExamShell } from "@/components/exam/exam-shell";
 import { pageMetadata } from "@/lib/seo";
 import { requireUser } from "@/server/auth/session";
@@ -30,10 +32,21 @@ export default async function ExamAttemptPage({ params }: PageProps) {
   }
 
   const attempt = result.attempt;
-  return (
+
+  if (attempt.lockEnabled && !attempt.lockConfirmed) {
+    return <ExamRulesScreen attempt={attempt} />;
+  }
+
+  const shell = (
     <ExamShell
-      key={`${attempt.id}-${attempt.currentSection}-${attempt.status}`}
+      key={`${attempt.id}-${attempt.currentSection}-${attempt.status}-${attempt.timerStarted}`}
       initial={attempt}
     />
   );
+
+  if (attempt.lockEnabled) {
+    return <ExamLockGuard attempt={attempt}>{shell}</ExamLockGuard>;
+  }
+
+  return shell;
 }

@@ -1,7 +1,8 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { and, asc, count, desc, eq, inArray, isNotNull, ne, sql } from "drizzle-orm";
-import { packageConfigFromExamSettings, type PackageConfig } from "@/lib/package-config";
+import { lockEnabled, packageConfigFromExamSettings, type PackageConfig } from "@/lib/package-config";
+import { shouldAutoSubmitFromViolations, type ViolationType } from "@/lib/exam-lock";
 import type { AttemptHistoryItem, StudentAttemptView } from "@/lib/exam-types";
 import {
   ANSWER_DEADLINE_TOLERANCE_MS,
@@ -28,7 +29,9 @@ import {
   type AttemptScores,
   type AttemptSectionDeadlines,
   type AttemptSnapshotQuestion,
+  type AttemptViolation,
 } from "@/server/db/schema";
+import { hashDeviceToken, newDeviceToken } from "@/server/exam/device-cookie";
 
 export type { StudentAttemptView, AttemptHistoryItem } from "@/lib/exam-types";
 
@@ -226,6 +229,11 @@ async function syncAttemptProgress(attempt: typeof attempts.$inferSelect, now = 
     return attempt;
   }
 
+  // Timer not started yet (rules screen / lock confirm pending).
+  if (!attempt.sectionStartedAt) {
+    return attempt;
+  }
+
   let current = attempt;
   const order = current.config.sectionOrder;
   let guard = 0;
@@ -234,7 +242,7 @@ async function syncAttemptProgress(attempt: typeof attempts.$inferSelect, now = 
     guard += 1;
     const section = current.currentSection;
     const deadlineIso = current.sectionDeadlines[section];
-    if (!isSectionExpired(deadlineIso, now)) break;
+    if (!deadlineIso || !isSectionExpired(deadlineIso, now)) break;
 
     const index = order.indexOf(section);
     const next = index >= 0 ? order[index + 1] : undefined;
@@ -327,6 +335,17 @@ export async function startAttempt(input: {
     return { ok: true, attemptId: existing.id, resumed: true };
   }
 
+  // One active attempt per member (any mode/package).
+  const anyActive = await listActiveAttemptsForUser(input.userId);
+  if (anyActive.length > 0) {
+    const same = anyActive.find((row) => row.packageId === input.packageId && row.mode === mode);
+    if (same) return { ok: true, attemptId: same.id, resumed: true };
+    return {
+      ok: false,
+      message: "Anda masih memiliki sesi ujian aktif. Selesaikan atau lanjutkan sesi tersebut terlebih dahulu.",
+    };
+  }
+
   const loaded = await loadPublishedPackageQuestions(input.packageId);
   if (!loaded) return { ok: false, message: "Paket tidak ditemukan atau belum diterbitkan." };
 
@@ -369,10 +388,12 @@ export async function startAttempt(input: {
   if (!firstSection) return { ok: false, message: "Konfigurasi paket tidak valid." };
 
   const id = randomUUID();
-  const sectionDeadlines: AttemptSectionDeadlines =
-    mode === "simulation"
-      ? { [firstSection]: deadlineForSection(config, firstSection, now) }
-      : {};
+  const locked = lockEnabled(config);
+  // With lock: defer section timer until rules are confirmed. Without lock: start immediately.
+  const startTimerNow = mode === "simulation" && !locked;
+  const sectionDeadlines: AttemptSectionDeadlines = startTimerNow
+    ? { [firstSection]: deadlineForSection(config, firstSection, now) }
+    : {};
 
   await db.insert(attempts).values({
     id,
@@ -386,7 +407,7 @@ export async function startAttempt(input: {
     snapshot,
     // Practice: free navigation across sections; simulation: timed first section.
     currentSection: mode === "simulation" ? firstSection : null,
-    sectionStartedAt: mode === "simulation" ? now : null,
+    sectionStartedAt: startTimerNow ? now : null,
     sectionDeadlines,
     scores: null,
     deviceTokenHash: null,
@@ -411,6 +432,16 @@ export async function startCategoryPractice(input: {
     sourceCategoryId: input.categoryId,
   });
   if (existing) return { ok: true, attemptId: existing.id, resumed: true };
+
+  const anyActive = await listActiveAttemptsForUser(input.userId);
+  if (anyActive.length > 0) {
+    const same = anyActive.find((row) => row.sourceCategoryId === input.categoryId && row.mode === "practice");
+    if (same) return { ok: true, attemptId: same.id, resumed: true };
+    return {
+      ok: false,
+      message: "Anda masih memiliki sesi ujian aktif. Selesaikan atau lanjutkan sesi tersebut terlebih dahulu.",
+    };
+  }
 
   const [category] = await db.select().from(categories).where(eq(categories.id, input.categoryId));
   if (!category) return { ok: false, message: "Kategori tidak ditemukan." };
@@ -579,6 +610,11 @@ export async function getAttemptForStudent(
       startedAt: synced.startedAt.toISOString(),
       submittedAt: synced.submittedAt?.toISOString() ?? null,
       maxAudioPlays: synced.config.maxAudioPlays ?? 3,
+      lockEnabled: lockEnabled(synced.config),
+      lockConfirmed: Boolean(synced.deviceTokenHash) || !lockEnabled(synced.config),
+      violationCount: synced.violationCount ?? 0,
+      violationLimit: synced.config.violationLimit ?? 3,
+      timerStarted: synced.mode !== "simulation" || Boolean(synced.sectionStartedAt),
     },
   };
 }
@@ -618,10 +654,20 @@ export async function saveAnswer(input: {
   const attempt = owned.attempt;
   const now = new Date();
 
+  if (lockEnabled(attempt.config)) {
+    if (!attempt.deviceTokenHash) {
+      return { ok: false, message: "Konfirmasi aturan ujian terlebih dahulu." };
+    }
+    // Device binding is enforced in the action layer via cookie; service trusts caller after that.
+  }
+
   const question = attempt.snapshot.find((item) => item.id === input.questionId);
   if (!question) return { ok: false, message: "Soal tidak ada dalam percobaan ini." };
 
   if (attempt.mode === "simulation") {
+    if (!attempt.sectionStartedAt) {
+      return { ok: false, message: "Timer bagian belum dimulai. Konfirmasi aturan dulu." };
+    }
     if (!attempt.currentSection || question.section !== attempt.currentSection) {
       return { ok: false, message: "Soal di luar bagian yang sedang dikerjakan." };
     }
@@ -798,6 +844,226 @@ export async function submitAttempt(input: {
   const now = new Date();
   const finalized = await finalizeAttempt(row, "submitted", now);
   return { ok: true, status: finalized.status, scores: finalized.scores };
+}
+
+/**
+ * Confirm rules screen: bind device token and start simulation timer if deferred.
+ * Returns the raw device token once so the caller can set the httpOnly cookie.
+ */
+export async function confirmExamStart(input: {
+  attemptId: string;
+  userId: string;
+  existingDeviceToken?: string | null;
+}): Promise<
+  | { ok: true; deviceToken: string; alreadyBound: boolean }
+  | { ok: false; message: string }
+> {
+  const owned = await getOwnedInProgress(input.attemptId, input.userId);
+  if (!owned.ok) return { ok: false, message: owned.message };
+  const attempt = owned.attempt;
+  const now = new Date();
+
+  let deviceToken = input.existingDeviceToken ?? null;
+  let deviceHash = attempt.deviceTokenHash;
+
+  if (deviceHash && deviceToken) {
+    if (hashDeviceToken(deviceToken) !== deviceHash) {
+      return { ok: false, message: "Sesi terikat ke perangkat lain. Lanjutkan di perangkat yang sama." };
+    }
+  } else if (deviceHash && !deviceToken) {
+    return { ok: false, message: "Sesi terikat ke perangkat lain. Lanjutkan di perangkat yang sama." };
+  } else {
+    const minted = newDeviceToken();
+    deviceToken = minted.token;
+    deviceHash = minted.hash;
+  }
+
+  const patch: Partial<typeof attempts.$inferInsert> = {
+    deviceTokenHash: deviceHash,
+    updatedAt: now,
+  };
+
+  // Start deferred simulation timer on first confirm.
+  if (attempt.mode === "simulation" && !attempt.sectionStartedAt) {
+    const section = attempt.currentSection ?? attempt.config.sectionOrder[0];
+    if (!section) return { ok: false, message: "Konfigurasi bagian tidak valid." };
+    patch.currentSection = section;
+    patch.sectionStartedAt = now;
+    patch.sectionDeadlines = {
+      ...attempt.sectionDeadlines,
+      [section]: deadlineForSection(attempt.config, section, now),
+    };
+  }
+
+  await db.update(attempts).set(patch).where(and(eq(attempts.id, attempt.id), eq(attempts.status, "in_progress")));
+
+  return { ok: true, deviceToken: deviceToken!, alreadyBound: Boolean(attempt.deviceTokenHash) };
+}
+
+export async function assertAttemptDevice(input: {
+  attempt: typeof attempts.$inferSelect;
+  deviceToken?: string | null;
+}): Promise<{ ok: true } | { ok: false; message: string }> {
+  if (!lockEnabled(input.attempt.config)) return { ok: true };
+  if (!input.attempt.deviceTokenHash) {
+    return { ok: false, message: "Konfirmasi aturan ujian terlebih dahulu." };
+  }
+  if (!input.deviceToken || hashDeviceToken(input.deviceToken) !== input.attempt.deviceTokenHash) {
+    return { ok: false, message: "Sesi terikat ke perangkat lain." };
+  }
+  return { ok: true };
+}
+
+export async function recordExamViolation(input: {
+  attemptId: string;
+  userId: string;
+  type: ViolationType;
+  detail?: string;
+  deviceToken?: string | null;
+}): Promise<
+  | {
+      ok: true;
+      violationCount: number;
+      autoSubmitted: boolean;
+      status: string;
+    }
+  | { ok: false; message: string }
+> {
+  const owned = await getOwnedInProgress(input.attemptId, input.userId);
+  if (!owned.ok) return { ok: false, message: owned.message };
+  const attempt = owned.attempt;
+
+  if (!lockEnabled(attempt.config)) {
+    return { ok: true, violationCount: attempt.violationCount, autoSubmitted: false, status: attempt.status };
+  }
+
+  const deviceCheck = await assertAttemptDevice({ attempt, deviceToken: input.deviceToken });
+  if (!deviceCheck.ok) return deviceCheck;
+
+  const now = new Date();
+  const entry: AttemptViolation = {
+    type: input.type,
+    at: now.toISOString(),
+    detail: input.detail?.slice(0, 200),
+  };
+  const prev = Array.isArray(attempt.violations) ? attempt.violations : [];
+  const violations = [...prev, entry].slice(-100);
+  const violationCount = attempt.violationCount + 1;
+
+  await db
+    .update(attempts)
+    .set({ violationCount, violations, updatedAt: now })
+    .where(and(eq(attempts.id, attempt.id), eq(attempts.status, "in_progress")));
+
+  if (shouldAutoSubmitFromViolations(attempt.config, attempt.mode, violationCount)) {
+    const finalized = await finalizeAttempt(
+      { ...attempt, violationCount, violations },
+      "submitted",
+      now,
+    );
+    return {
+      ok: true,
+      violationCount,
+      autoSubmitted: true,
+      status: finalized.status,
+    };
+  }
+
+  return { ok: true, violationCount, autoSubmitted: false, status: "in_progress" };
+}
+
+/** Admin: force-end an in-progress attempt (logged as admin_force_end). */
+export async function adminForceEndAttempt(input: {
+  attemptId: string;
+  actorId: string;
+}): Promise<{ ok: true; status: string } | { ok: false; message: string }> {
+  const [row] = await db.select().from(attempts).where(eq(attempts.id, input.attemptId));
+  if (!row) return { ok: false, message: "Percobaan tidak ditemukan." };
+  if (row.status !== "in_progress") return { ok: true, status: row.status };
+
+  const now = new Date();
+  const entry: AttemptViolation = {
+    type: "admin_force_end",
+    at: now.toISOString(),
+    detail: `admin:${input.actorId}`,
+  };
+  const violations = [...(Array.isArray(row.violations) ? row.violations : []), entry].slice(-100);
+  await db
+    .update(attempts)
+    .set({
+      violationCount: row.violationCount + 1,
+      violations,
+      updatedAt: now,
+    })
+    .where(eq(attempts.id, row.id));
+
+  const finalized = await finalizeAttempt(
+    { ...row, violationCount: row.violationCount + 1, violations },
+    "submitted",
+    now,
+  );
+  return { ok: true, status: finalized.status };
+}
+
+/** Admin: reset an in-progress attempt (clear answers, violations, device; re-open rules). */
+export async function adminResetAttempt(input: {
+  attemptId: string;
+}): Promise<{ ok: true } | { ok: false; message: string }> {
+  const [row] = await db.select().from(attempts).where(eq(attempts.id, input.attemptId));
+  if (!row) return { ok: false, message: "Percobaan tidak ditemukan." };
+  if (row.status !== "in_progress") {
+    return { ok: false, message: "Hanya sesi berjalan yang dapat direset." };
+  }
+
+  const now = new Date();
+  const locked = lockEnabled(row.config);
+  const firstSection = row.config.sectionOrder[0] ?? null;
+
+  await db.delete(attemptAnswers).where(eq(attemptAnswers.attemptId, row.id));
+  await db
+    .update(attempts)
+    .set({
+      deviceTokenHash: null,
+      violationCount: 0,
+      violations: [],
+      currentSection: row.mode === "simulation" ? firstSection : null,
+      sectionStartedAt: row.mode === "simulation" && !locked ? now : null,
+      sectionDeadlines:
+        row.mode === "simulation" && !locked && firstSection
+          ? { [firstSection]: deadlineForSection(row.config, firstSection, now) }
+          : {},
+      scores: null,
+      submittedAt: null,
+      updatedAt: now,
+    })
+    .where(eq(attempts.id, row.id));
+
+  return { ok: true };
+}
+
+export async function getAttemptLockAdminView(attemptId: string) {
+  const [row] = await db
+    .select({
+      id: attempts.id,
+      userId: attempts.userId,
+      packageTitle: attempts.packageTitle,
+      mode: attempts.mode,
+      status: attempts.status,
+      violationCount: attempts.violationCount,
+      violations: attempts.violations,
+      deviceBound: attempts.deviceTokenHash,
+      config: attempts.config,
+      startedAt: attempts.startedAt,
+      submittedAt: attempts.submittedAt,
+    })
+    .from(attempts)
+    .where(eq(attempts.id, attemptId));
+  if (!row) return null;
+  return {
+    ...row,
+    deviceBound: Boolean(row.deviceBound),
+    lockEnabled: lockEnabled(row.config),
+  };
 }
 
 /** Test/helper: read raw attempt including snapshot keys (never expose to clients). */

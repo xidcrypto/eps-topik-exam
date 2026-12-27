@@ -1,9 +1,11 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ConfirmSubmit } from "@/components/admin/confirm-submit";
 import { Badge } from "@/components/ui/badge";
 import { buttonClassName } from "@/components/ui/button";
 import { formatInTimeZone } from "@/lib/datetime";
 import { pageMetadata } from "@/lib/seo";
+import { adminForceEndAttemptAction, adminResetAttemptAction } from "@/server/actions/admin-attempts";
 import { getSettingsGroup } from "@/server/services/settings";
 import { getAdminAttemptDetail } from "@/server/services/admin-reports";
 
@@ -57,6 +59,48 @@ export default async function AdminResultDetailPage({ params }: PageProps) {
           <p className="text-sm text-muted-foreground">Selesai</p>
           <p className="text-sm font-semibold">{formatInTimeZone(detail.submittedAt, tz)}</p>
         </div>
+      </div>
+
+      <div className="surface-card space-y-4 p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-lg font-semibold">Kunci ujian & pelanggaran</h2>
+            <p className="text-sm text-muted-foreground">
+              Kunci {detail.lockEnabled ? "aktif" : "nonaktif"} · perangkat{" "}
+              {detail.deviceBound ? "terikat" : "belum"} · {detail.violationCount} pelanggaran
+            </p>
+          </div>
+          {detail.status === "in_progress" ? (
+            <div className="flex flex-wrap gap-2">
+              <ConfirmSubmit
+                action={adminForceEndAttemptAction}
+                label="Paksa selesai"
+                message="Paksa mengakhiri sesi ini dan hitung skor sekarang?"
+                fields={{ attemptId: detail.id }}
+              />
+              <ConfirmSubmit
+                action={adminResetAttemptAction}
+                label="Reset sesi"
+                message="Hapus jawaban, pelanggaran, dan ikatan perangkat? Peserta harus konfirmasi aturan lagi."
+                variant="outline"
+                fields={{ attemptId: detail.id }}
+              />
+            </div>
+          ) : null}
+        </div>
+        {detail.violations.length === 0 ? (
+          <p className="text-sm text-muted-foreground">Belum ada log pelanggaran.</p>
+        ) : (
+          <ul className="max-h-56 space-y-2 overflow-y-auto text-sm">
+            {detail.violations.map((v, i) => (
+              <li key={`${v.at}-${i}`} className="rounded-lg border border-border px-3 py-2">
+                <span className="font-medium">{v.type}</span>
+                <span className="text-muted-foreground"> · {formatInTimeZone(v.at, tz)}</span>
+                {v.detail ? <span className="text-muted-foreground"> · {v.detail}</span> : null}
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
 
       <div className="space-y-4">

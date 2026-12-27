@@ -15,6 +15,7 @@ import { buttonClassName } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { pageMetadata } from "@/lib/seo";
+import { enforceActiveAttemptRedirect } from "@/components/exam/active-attempt-redirect";
 import { requireUser } from "@/server/auth/session";
 import { listPackages } from "@/server/services/content";
 import { getWeakestCategoriesForUser, listActiveAttemptsForUser, listAttemptHistory } from "@/server/services/exam";
@@ -33,6 +34,7 @@ function scorePercent(scores: { total: number; maxTotal: number } | null | undef
 
 export default async function DashboardPage() {
   const user = await requireUser();
+  await enforceActiveAttemptRedirect(user.id, "/dashboard");
   const [published, activeAttempts, history, weakest] = await Promise.all([
     listPackages({ status: "published" }),
     listActiveAttemptsForUser(user.id),

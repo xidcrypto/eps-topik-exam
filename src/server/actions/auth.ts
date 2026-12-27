@@ -5,8 +5,9 @@ import { redirect } from "next/navigation";
 import type { AuthFormState } from "@/lib/validation/auth";
 import { hasTrustedOrigin } from "@/server/auth/origin";
 import { loginAccount, registerAccount } from "@/server/auth/service";
-import { endCurrentSession, homePathForRole, setSessionCookie } from "@/server/auth/session";
+import { endCurrentSession, getCurrentUser, homePathForRole, setSessionCookie } from "@/server/auth/session";
 import { SESSION_COOKIE } from "@/server/auth/tokens";
+import { listActiveAttemptsForUser } from "@/server/services/exam";
 
 async function authenticate(kind: "login" | "register", formData: FormData): Promise<AuthFormState> {
   if (!(await hasTrustedOrigin())) {
@@ -43,6 +44,13 @@ export async function registerAction(_previous: AuthFormState, formData: FormDat
 
 export async function logoutAction() {
   if (!(await hasTrustedOrigin())) throw new Error("Permintaan tidak valid.");
+  const user = await getCurrentUser();
+  if (user) {
+    const active = await listActiveAttemptsForUser(user.id);
+    if (active[0]) {
+      redirect(`/exam/${active[0].id}`);
+    }
+  }
   await endCurrentSession();
   redirect("/login");
 }

@@ -51,6 +51,14 @@ export type StudentAttemptView = {
   startedAt: string;
   submittedAt: string | null;
   maxAudioPlays: number;
+  /** Exam lock chrome / navigation lockdown. */
+  lockEnabled: boolean;
+  /** Rules confirmed + device bound (or lock off). */
+  lockConfirmed: boolean;
+  violationCount: number;
+  violationLimit: number;
+  /** Simulation section timer has started (false while on rules screen). */
+  timerStarted: boolean;
 };
 
 export type AttemptHistoryItem = {

@@ -1,20 +1,37 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ login: vi.fn(), register: vi.fn(), setCookie: vi.fn(), logout: vi.fn(), origin: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  login: vi.fn(),
+  register: vi.fn(),
+  setCookie: vi.fn(),
+  logout: vi.fn(),
+  origin: vi.fn(),
+  getCurrentUser: vi.fn(),
+  listActiveAttempts: vi.fn(),
+}));
 vi.mock("server-only", () => ({}));
 vi.mock("@/server/auth/origin", () => ({ hasTrustedOrigin: mocks.origin }));
 vi.mock("@/server/auth/service", () => ({ loginAccount: mocks.login, registerAccount: mocks.register }));
 vi.mock("@/server/auth/session", () => ({
   setSessionCookie: mocks.setCookie,
   endCurrentSession: mocks.logout,
+  getCurrentUser: mocks.getCurrentUser,
   homePathForRole: (role: "admin" | "member") => (role === "admin" ? "/admin" : "/dashboard"),
+}));
+vi.mock("@/server/services/exam", () => ({
+  listActiveAttemptsForUser: mocks.listActiveAttempts,
 }));
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => ({ value: "old-token" }) }) }));
 vi.mock("next/navigation", () => ({ redirect: (url: string) => { throw new Error(`redirect:${url}`); } }));
 import { loginAction, logoutAction, registerAction } from "@/server/actions/auth";
 
 describe("authentication action boundaries", () => {
-  beforeEach(() => { vi.clearAllMocks(); mocks.origin.mockResolvedValue(true); });
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.origin.mockResolvedValue(true);
+    mocks.getCurrentUser.mockResolvedValue(null);
+    mocks.listActiveAttempts.mockResolvedValue([]);
+  });
   it("rejects untrusted origins before any credential or session work", async () => {
     mocks.origin.mockResolvedValue(false);
     expect(await loginAction({}, new FormData())).toHaveProperty("message");

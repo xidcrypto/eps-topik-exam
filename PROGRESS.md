@@ -1,7 +1,7 @@
 # Progress
-Last updated: 2026-12-27 14:45 UTC
-Current phase: 10 — Exam lock
-Next step: 10.1 Schema + settings: violations, device token, lock flags; migration.
+Last updated: 2026-12-27 14:52 UTC
+Current phase: 11 — Quality
+Next step: 11.1 Playwright tests for lock, resume, auto-submit, and mobile viewport.
 
 ## Phases
 - [x] 1 Setup
@@ -13,44 +13,41 @@ Next step: 10.1 Schema + settings: violations, device token, lock flags; migrati
 - [x] 7 Visitors and system
 - [x] 8 Hardening and deploy
 - [x] 9 Premium UI/UX
-- [ ] 10 Exam lock
+- [x] 10 Exam lock
 - [ ] 11 Quality
 
 ## Current phase tasks
 ### Phase 9 — Premium UI/UX
-- [x] 9.1 Design system: color/spacing/radius/shadow tokens, Plus Jakarta Sans + Noto Sans KR, light/dark, Lucide, shadcn primitives (card, skeleton, toast, dialog)
-- [x] 9.2 Landing: hero, features, how it works, packages, FAQ, footer
-- [x] 9.3 Login/register: split desktop layout, mobile card
-- [x] 9.4 Member dashboard: progress, score trend, weak categories, continue attempt, recommended packages
-- [x] 9.5 Admin shell: collapsible sidebar, stat cards polish, tables
-- [x] 9.6 Exam CBT UI: top bar, large KR text, answer cards, navigator grid, flag, prev/next, font size, image zoom, audio player, autosave indicator
-- [x] 9.7 Results: score animation, pass/fail, section breakdown, review filters
-- [x] 9.8 Global polish: skeletons, empty/error, toasts, reduced-motion; phase lint/typecheck/test/build
+- [x] 9.1–9.8 complete
 
-### Phase 10 — Exam lock (after 9)
-- [ ] 10.1 Schema + settings: violations, device token, lock flags; migration
-- [ ] 10.2 Pre-start: rules screen, audio test, confirm Start
-- [ ] 10.3 Lock layout: no chrome, fullscreen/full-viewport, back/nav block, beforeunload
-- [ ] 10.4 Active-attempt redirect + logout disabled; one attempt + one device
-- [ ] 10.5 Tab/fullscreen violations → server log; simulation auto-submit at limit
-- [ ] 10.6 Resume + answer queue; server deadline auto-submit; practice Finish button
-- [ ] 10.7 Admin: view violations, force-end/reset attempt; settings lock on/off + limit
+### Phase 10 — Exam lock
+- [x] 10.1 Schema + settings: violations, device token, lock flags; migration 0008
+- [x] 10.2 Pre-start: rules screen, audio test, confirm Start (timer deferred until confirm)
+- [x] 10.3 Lock layout: full-viewport overlay, fullscreen best-effort, back/nav block, beforeunload
+- [x] 10.4 Active-attempt redirect + logout disabled; one attempt + one device (httpOnly cookie)
+- [x] 10.5 Tab/fullscreen violations → server log; simulation auto-submit at limit
+- [x] 10.6 Resume + answer queue on reconnect; server deadline auto-submit; practice Finish
+- [x] 10.7 Admin: view violations, force-end/reset attempt; settings lock on/off + limit
 
-### Phase 11 — Quality (after 10)
+### Phase 11 — Quality
 - [ ] 11.1 Playwright: lock, resume, auto-submit, mobile viewport
 - [ ] 11.2 Visual pass 375/1440 light+dark; overflow/contrast fixes
-- [ ] 11.3 Full suite lint/typecheck/test/integration/e2e/build; record results
+- [ ] 11.3 Full suite lint/typecheck/test/integration/e2e/build; record results; push/deploy if ready
 
 ## Decisions
 - Phases 9→10→11 sequential; commit after each numbered task.
 - Design tokens stay CSS variables; primary still comes from admin appearance settings.
-- Lucide-react for icons; toast via lightweight client provider (no extra heavy deps unless needed).
-- Exam lock device binding uses a random token in httpOnly cookie scoped to attempt id.
-- Exam lock settings live under exam group: lockSimulation, lockPractice, violationLimit; frozen into attempt config snapshot at start.
+- Lucide-react for icons; toast via lightweight client provider.
+- Exam lock device binding uses a random token in httpOnly cookie (`eps_attempt_device` = `attemptId.token`).
+- Exam lock settings under exam group; frozen into attempt config at start.
+- With lock on, simulation section timer starts only after rules confirm (not at attempt insert).
+- One active in-progress attempt per member across modes/packages.
 
 ## Known issues
-- None identified.
+- Fullscreen API unsupported on some mobile browsers — full-viewport fixed layout is the fallback.
+- Losing the device cookie mid-attempt requires admin reset (or finishing is blocked).
 
 ## Last check results (lint / typecheck / test / build)
-- Phase 9: lint OK · typecheck OK · unit 49/49 · build OK (2026-12-27)
+- Phase 10: lint OK · typecheck OK · unit 49+ · build OK (2026-12-27)
+- Phase 9: lint OK · typecheck OK · unit 49/49 · build OK
 - Phase 8: green (4a5a636 / live deploy 0a3e2b2)

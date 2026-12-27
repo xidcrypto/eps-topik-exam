@@ -455,6 +455,10 @@ export async function getAdminAttemptDetail(attemptId: string) {
     config: row.attempt.config,
     startedAt: row.attempt.startedAt.toISOString(),
     submittedAt: row.attempt.submittedAt?.toISOString() ?? null,
+    violationCount: row.attempt.violationCount ?? 0,
+    violations: Array.isArray(row.attempt.violations) ? row.attempt.violations : [],
+    deviceBound: Boolean(row.attempt.deviceTokenHash),
+    lockEnabled: row.attempt.config?.lockEnabled ?? true,
     user: { id: row.userId, name: row.userName, email: row.userEmail },
     questions: detail,
   };

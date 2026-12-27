@@ -70,6 +70,7 @@ export function ExamShell({ initial }: { initial: StudentAttemptView }) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const timerRef = useRef<HTMLSpanElement | null>(null);
   const reloadedRef = useRef(false);
+  const pendingQueueRef = useRef<Array<{ questionId: string; optionId?: string | null; flagged?: boolean }>>([]);
 
   const answers = useMemo(
     () => ({ ...initial.answers, ...localAnswers }),
@@ -135,9 +136,14 @@ export function ExamShell({ initial }: { initial: StudentAttemptView }) {
       });
       if (!result.ok) {
         setSaveState("error");
-        setSaveMessage(result.message ?? "Gagal menyimpan.");
+        setSaveMessage(result.message ?? "Gagal menyimpan. Akan dicoba lagi saat online.");
+        pendingQueueRef.current = [
+          ...pendingQueueRef.current.filter((item) => item.questionId !== patch.questionId),
+          patch,
+        ];
         return false;
       }
+      pendingQueueRef.current = pendingQueueRef.current.filter((item) => item.questionId !== patch.questionId);
       setSaveState("saved");
       setSaveMessage(result.locked ? "Jawaban dikunci" : "Tersimpan otomatis");
       setLocalAnswers((prev) => {
@@ -178,6 +184,20 @@ export function ExamShell({ initial }: { initial: StudentAttemptView }) {
     },
     [initial.id, initial.answers, initial.questions],
   );
+
+  useEffect(() => {
+    const flushQueue = () => {
+      const queue = [...pendingQueueRef.current];
+      if (!queue.length) return;
+      startTransition(async () => {
+        for (const item of queue) {
+          await persist(item);
+        }
+      });
+    };
+    window.addEventListener("online", flushQueue);
+    return () => window.removeEventListener("online", flushQueue);
+  }, [persist]);
 
   const onSelectOption = (question: ClientExamQuestion, optionId: string) => {
     if (answers[question.id]?.locked) return;

@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { buttonClassName } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { pageMetadata } from "@/lib/seo";
+import { enforceActiveAttemptRedirect } from "@/components/exam/active-attempt-redirect";
 import { requireUser } from "@/server/auth/session";
 import { listPackages } from "@/server/services/content";
 import { listActiveAttemptsForUser, listPracticeCategories } from "@/server/services/exam";
@@ -22,6 +23,7 @@ function sectionName(section: string) {
 
 export default async function PracticePage() {
   const user = await requireUser();
+  await enforceActiveAttemptRedirect(user.id, "/practice");
   const [categories, packages, active] = await Promise.all([
     listPracticeCategories(),
     listPackages({ status: "published" }),

@@ -4,6 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { buttonClassName } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { pageMetadata } from "@/lib/seo";
+import { enforceActiveAttemptRedirect } from "@/components/exam/active-attempt-redirect";
 import { requireUser } from "@/server/auth/session";
 import { getWeakestCategoriesForUser, listAttemptHistory } from "@/server/services/exam";
 
@@ -31,6 +32,7 @@ function percent(rate: number) {
 
 export default async function HistoryPage({ searchParams }: PageProps) {
   const user = await requireUser();
+  await enforceActiveAttemptRedirect(user.id, "/history");
   const params = await searchParams;
   const mode = params.mode === "practice" || params.mode === "simulation" ? params.mode : undefined;
   const page = Number(params.page ?? "1") || 1;
