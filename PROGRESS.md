@@ -1,5 +1,5 @@
 # Progress
-Last updated: 2026-12-27 19:05 UTC
+Last updated: 2026-12-27 19:38 UTC
 Current phase: 11 — Quality
 Next step: Visual pass of the live app at 375 and 1440, light and dark. Check overflow and contrast, then fix what the screenshots show. Do not commit or push PROMPT.md.
 
@@ -117,6 +117,7 @@ Homepage initial assets after the fix: 15 files, 931521 bytes uncompressed. The 
 
 ## Last check results (lint / typecheck / test / build)
 - Practice bank (2026-12-27 19:06 UTC): lint OK · typecheck OK · unit 80/80 · build OK (Next.js 16.5.3). Six published packages, 240 original questions (120 reading, 120 listening with audio). Images: 24 icons, 18 signs, 6 tables. Shuffle settings turned on. Live standalone restarted; health 200. Integration and e2e not re-run.
+- Media path (2026-12-27 19:38 UTC): standalone cwd is `.next/standalone`, so `./storage` missed the real files and images/audio returned 404. Relative storage now falls back to the app directory. Authenticated media check: 200, image/png, 6122 bytes. Simulation still opens listening only after reading; the question list now shows 21–40 as not yet open. typecheck OK · unit 83/83 · build OK · health 200.
 - Freeze fix (2026-12-27 18:38 UTC): lint OK · typecheck OK · unit 74/74 · build OK (Next.js 16.5.3). Integration and e2e not re-run. Live standalone restarted; health ok. Lighthouse mobile after the skeleton height fix: performance 96, accessibility 96.
 - Phase 14.6 (2026-12-27 18:05 UTC): lint OK · typecheck OK · unit 71/71 · build OK (Next.js 16.5.3). E2E re-run of the two logout failures: 2/2 passed after portaling overlays above the bottom nav. Screenshots at 375/430/1440: no horizontal overflow. `eps-topik` and `exam-mysql-1` restarted; `/api/health` returned `{"status":"ok","database":"ok"}`.
 - Phase 13.10 (2026-12-27 16:37 UTC): lint OK · typecheck OK · unit 71/71 · build OK (Next.js 16.5.3). Integration and e2e not re-run; phases 11.2 and 11.3 stay open.

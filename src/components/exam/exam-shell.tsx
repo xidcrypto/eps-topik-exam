@@ -360,31 +360,59 @@ export function ExamShell({ initial }: { initial: StudentAttemptView }) {
     submitConfirm.guard(event, msg);
   };
 
+  const openIds = new Set(sectionQuestions.map((question) => question.id));
+  const laterQuestions = questions.filter((question) => !openIds.has(question.id));
+  const laterLabel = laterQuestions.length
+    ? `${laterQuestions[0]!.position}–${laterQuestions[laterQuestions.length - 1]!.position}`
+    : null;
+  const navigatorSections = [...new Set(questions.map((question) => question.section))];
+
   const navigatorGrid = (
-    <div className="grid grid-cols-5 gap-2">
-      {sectionQuestions.map((question) => {
-        const answer = answers[question.id];
-        const active = question.id === current.id;
-        const answered = Boolean(answer?.optionId);
-        const unsure = Boolean(answer?.flagged);
+    <div className="space-y-4">
+      {navigatorSections.map((section) => {
+        const group = questions.filter((question) => question.section === section);
+        const locked = group.every((question) => !openIds.has(question.id));
         return (
-          <button
-            key={question.id}
-            type="button"
-            className={cn(
-              "relative min-h-11 rounded-xl border text-sm font-semibold",
-              active && "border-primary bg-primary text-primary-foreground",
-              !active && answered && "border-primary/40 bg-primary-soft text-primary",
-              !active && !answered && unsure && "border-warning bg-warning/10 text-warning",
-              !active && !answered && !unsure && "border-border bg-card text-muted-foreground",
-            )}
-            onClick={() => selectQuestion(question.id)}
-            aria-current={active ? "true" : undefined}
-            aria-label={`Soal ${question.position}${answered ? ", sudah dijawab" : ", kosong"}${unsure ? ", ragu" : ""}`}
-          >
-            {question.position}
-            {unsure ? <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-warning" aria-hidden /> : null}
-          </button>
+          <div key={section}>
+            <p className="mb-2 text-xs font-semibold text-muted-foreground">
+              {sectionLabel(section)} · {group[0]?.position}–{group[group.length - 1]?.position}
+              {locked ? " · belum dibuka" : ""}
+            </p>
+            <div className="grid grid-cols-5 gap-2">
+              {group.map((question) => {
+                const answer = answers[question.id];
+                const active = question.id === current.id;
+                const answered = Boolean(answer?.optionId);
+                const unsure = Boolean(answer?.flagged);
+                const open = openIds.has(question.id);
+                return (
+                  <button
+                    key={question.id}
+                    type="button"
+                    disabled={!open}
+                    className={cn(
+                      "relative min-h-11 rounded-xl border text-sm font-semibold",
+                      active && "border-primary bg-primary text-primary-foreground",
+                      open && !active && answered && "border-primary/40 bg-primary-soft text-primary",
+                      open && !active && !answered && unsure && "border-warning bg-warning/10 text-warning",
+                      open && !active && !answered && !unsure && "border-border bg-card text-muted-foreground",
+                      !open && "cursor-not-allowed border-dashed border-border bg-muted/40 text-muted-foreground",
+                    )}
+                    onClick={() => open && selectQuestion(question.id)}
+                    aria-current={active ? "true" : undefined}
+                    aria-label={
+                      open
+                        ? `Soal ${question.position}${answered ? ", sudah dijawab" : ", kosong"}${unsure ? ", ragu" : ""}`
+                        : `Soal ${question.position}, belum dibuka`
+                    }
+                  >
+                    {question.position}
+                    {unsure && open ? <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-warning" aria-hidden /> : null}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
         );
       })}
     </div>
@@ -442,9 +470,16 @@ export function ExamShell({ initial }: { initial: StudentAttemptView }) {
       <div className="min-h-0 flex-1 overflow-y-auto px-3 py-3">
         <div className="mx-auto flex w-full max-w-2xl flex-col gap-2">
           <div className="flex items-center justify-between gap-2">
-            <p className="truncate text-xs font-medium text-muted-foreground">
-              {!isPractice && initial.currentSection ? sectionLabel(initial.currentSection) : "Latihan"}
-              {current.categoryName ? ` · ${current.categoryName}` : ""}
+            <p className="min-w-0 text-xs font-medium text-muted-foreground">
+              <span className="block truncate">
+                {!isPractice && initial.currentSection ? sectionLabel(initial.currentSection) : "Latihan"}
+                {current.categoryName ? ` · ${current.categoryName}` : ""}
+              </span>
+              {laterLabel ? (
+                <span className="mt-0.5 block text-[11px] leading-snug">
+                  Soal {laterLabel} ada. Dibuka setelah bagian ini, lewat tombol Lanjut bagian.
+                </span>
+              ) : null}
             </p>
             <button
               type="button"
@@ -472,12 +507,12 @@ export function ExamShell({ initial }: { initial: StudentAttemptView }) {
           ) : null}
 
           {current.imageId ? (
-            <button type="button" className="overflow-hidden rounded-xl border border-border bg-card" onClick={() => setImageLightbox(true)} aria-label="Perbesar gambar soal">
+            <button type="button" className="overflow-hidden rounded-xl border border-border bg-card p-2" onClick={() => setImageLightbox(true)} aria-label="Perbesar gambar soal">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={`/api/media/${current.imageId}`}
                 alt="Gambar soal"
-                className="mx-auto max-h-40 object-contain"
+                className="mx-auto h-36 w-full object-contain"
                 style={{ transform: `scale(${imageZoom})`, transformOrigin: "center center" }}
               />
             </button>
@@ -614,6 +649,7 @@ export function ExamShell({ initial }: { initial: StudentAttemptView }) {
         <p className="mb-3 text-xs text-muted-foreground">
           {answeredInSection} dijawab
           {flaggedInSection ? ` · ${flaggedInSection} ragu` : ""} · {sectionQuestions.length - answeredInSection} kosong
+          {laterLabel ? `. Nomor ${laterLabel} belum dibuka.` : ""}
         </p>
         {navigatorGrid}
         <ul className="mt-3 flex flex-wrap gap-3 text-xs text-muted-foreground">

@@ -1,10 +1,11 @@
 import "server-only";
-import { createReadStream } from "node:fs";
+import { createReadStream, existsSync } from "node:fs";
 import { access, mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { and, count, desc, eq, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { env } from "@/lib/env";
+import { resolveStorageDir } from "@/lib/storage-path";
 import { db } from "@/server/db";
 import { media, options, questions } from "@/server/db/schema";
 import { writeAuditLog } from "./audit";
@@ -61,7 +62,7 @@ function detectMedia(buffer: Buffer): DetectedMedia | null {
 }
 
 function storageRoot() {
-  return path.resolve(env.STORAGE_DIR);
+  return resolveStorageDir(env.STORAGE_DIR, process.cwd(), existsSync);
 }
 
 async function ensureStorage() {

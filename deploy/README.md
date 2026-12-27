@@ -38,7 +38,8 @@ cp -a public /opt/eps-topik/app/public 2>/dev/null || true
 cp .env /opt/eps-topik/app/.env
 chmod 600 /opt/eps-topik/app/.env
 mkdir -p /opt/eps-topik/app/storage
-# If STORAGE_DIR is absolute, point it there and skip the local folder.
+# Prefer an absolute STORAGE_DIR. A relative ./storage is resolved from the app directory,
+# not from the standalone working directory Next.js switches to at startup.
 ```
 
 Create a system user and enable the unit:

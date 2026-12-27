@@ -7,6 +7,7 @@ import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
 import { DEFAULT_PACKAGE_CONFIG } from "../src/lib/package-config";
 import { examSettingsSchema } from "../src/lib/settings/schema";
+import { resolveStorageDir } from "../src/lib/storage-path";
 import { parseEnvironment } from "../src/lib/validation/env";
 import { createDatabasePool } from "../src/server/db/connection";
 import { categories, media, options, packageQuestions, packages, questions, settings } from "../src/server/db/schema";
@@ -41,7 +42,7 @@ async function main() {
   const env = parseEnvironment(process.env);
   const pool = createDatabasePool(env.DATABASE_URL);
   const db = drizzle(pool);
-  const storage = path.resolve(env.STORAGE_DIR);
+  const storage = resolveStorageDir(env.STORAGE_DIR, process.cwd(), existsSync);
   const now = new Date();
 
   try {
