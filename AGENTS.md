@@ -33,13 +33,13 @@ Check the latest stable version and docs before installing a package. No canary/
 ```
 src/
   app/
-    (public)/        landing, login, register, privacy
-    (student)/       dashboard, practice, exam, results, history
+    (public)/        landing, login, register, privacy, terms, faq
+    (member)/        dashboard, practice, exam, results, history
     (admin)/admin/   dashboard pages (section 7)
     api/             media/[id], upload, export, track, health
   components/        ui/, exam/, admin/
   server/            db/, auth/, services/, actions/
-  lib/               validation/, scoring.ts, env.ts
+  lib/               validation/, scoring.ts, env.ts, settings/
 drizzle/             migrations
 storage/             audio and images (outside public/, gitignored)
 scripts/             seed.ts, create-admin.ts
@@ -53,10 +53,11 @@ tests/
 | Listening (듣기) | 20 | 50 | 25 min |
 
 - 4 options, 1 correct answer, 2.5 points per question.
-- Section order, duration, question count, and passing score live in package config, never hardcoded. Default order: reading, then listening.
+- Section order, duration, question count, and passing score live in package config (defaults from admin Settings → Exam). Never hardcode exam rules in feature code.
 - Admins set the practice passing score per sector. Tell users that real selection also depends on ranking and quota.
+- Changing exam settings must **not** alter attempts already started (snapshots freeze config at start).
 
-## 6. Student Features
+## 6. Member Features
 - Register, login, logout
 - Simulation mode (timed, CBT-like) and practice mode (by category, instant explanations)
 - Question navigator, "unsure" flag, answer autosave
@@ -66,30 +67,63 @@ tests/
 ## 7. Admin Dashboard (`/admin`)
 | Menu | Content |
 |---|---|
-| Overview | Total and new students, active users, exams today, average score, pass rate, trend charts |
+| Overview | Total and new members, active users, exams today, average score, pass rate, trend charts |
 | Recap | Daily/weekly/monthly recap by package, sector, and section; CSV and XLSX export |
 | Visitors | Page views, unique visitors, top pages, device, browser, referrer, online in last 5 minutes |
-| Exam Results | Attempts with filters (date, package, student, pass/fail), answer detail, ranking, export |
-| Students | Search, detail and history, deactivate, reset password, revoke sessions |
+| Exam Results | Attempts with filters (date, package, member, pass/fail), answer detail, ranking, export |
+| Members | Search, detail and history, deactivate, reset password, revoke sessions |
 | Questions & Packages | CRUD text/image/audio, draft/published, CSV import with preview and per-row errors |
 | Question Analysis | Correct rate, most chosen option, too easy/hard questions, weakest categories |
-| Announcements | Create, schedule, hide |
-| Settings | Site identity, default duration, passing score per sector, open/close registration |
+| Announcements | Create, schedule, hide (also editable under Settings → Content) |
+| Settings | Full site settings (section 7B); applied globally without redeploy |
 | Activity Log | Who did what and when |
 
 Rules:
 - All numbers come from the database; no dummy data.
-- Date range filters; day boundaries follow Asia/Jakarta.
+- Date range filters; day boundaries follow the configured site timezone (default Asia/Jakarta).
 - Server-side pagination, search, and sorting.
 - Risky actions need a confirmation dialog and are logged.
 - CSV/XLSX export must be safe from formula injection.
-- Self-built visitor tracking: no raw IPs (hash with a daily salt), ignore bots, delete raw data after 90 days, keep daily aggregates, explain it on the privacy page.
+- Self-built visitor tracking: no raw IPs (hash with a daily salt), ignore bots, delete raw data after retention days (setting), keep daily aggregates, explain it on the privacy page.
 - Sidebar becomes a drawer on mobile.
+
+## 7A. Single Login For All Roles (MANDATORY)
+- One login page at `/login` for admin and member. No separate admin login page or route. No role selector on the form.
+- After verifying email and password, the server reads `role` from the database.
+- Redirect: admin → `/admin`, member → `/dashboard`.
+- Public registration creates **members** only. Admins are created by `scripts/create-admin.ts` or by another admin.
+- Role value is `member` | `admin` (renamed from `student`; use a migration when the DB already exists).
+- Check role on the server for every page, Server Action, and Route Handler. A member opening `/admin` gets **403 Forbidden** (not a soft hide).
+- Logged-in users opening `/login` or `/register` are redirected to their dashboard (`/admin` or `/dashboard`).
+- Wrong email or password uses one generic error message. Rate-limit login (limits come from settings when configured).
+
+## 7B. Site Settings (`/admin/settings`) — Applied Globally Without Redeploy
+All site configuration is editable in the admin panel and stored in the database. Code must read settings through the typed settings service, not hardcode values that have a setting.
+
+| Tab | Keys (examples) |
+|---|---|
+| General | site name, tagline, logo, favicon, contact, footer text, disclaimer, timezone |
+| Appearance | primary color, default theme, landing page texts and banner, show/hide sections |
+| SEO | title, description, Open Graph image, indexing on/off |
+| Exam | default duration, question count, section order, passing score per sector, question/option shuffle, audio play limit, max attempts, when explanations are shown |
+| Login & accounts | login page title and image, open/close registration, admin approval of new accounts, session lifetime, login rate limit |
+| Content pages | privacy, terms, FAQ, announcements |
+| Maintenance | on/off with custom message (admins can still sign in at `/login` and use `/admin`) |
+| Visitors | tracking on/off, data retention days |
+
+Rules:
+- One typed settings service with a Zod schema and a safe default per key.
+- Cache reads; invalidate the cache on every save so changes apply immediately.
+- Only admins can change settings. Log every change with old and new value (audit log).
+- Validate uploads and colors. No raw HTML or custom scripts in free-text fields (plain text / markdown-safe plain only).
+- Reset-to-default per tab, with confirmation.
+- Exam setting changes must not affect attempts already started.
+- Secrets stay in `.env` and never appear in the panel.
 
 ## 8. Database Schema
 | Table | Main columns |
 |---|---|
-| `users` | unique email, password_hash, name, role (`student`/`admin`), active |
+| `users` | unique email, password_hash, name, role (`member`/`admin`), active |
 | `sessions` | token_hash, user_id, expires_at |
 | `categories` | name, section (`reading`/`listening`) |
 | `media` | type, path, mime, size |
@@ -102,11 +136,11 @@ Rules:
 | `page_views` | visitor_hash, path, referrer, device, browser, created_at |
 | `daily_stats` | date, page_views, unique_visitors, attempts, average_score |
 | `announcements` | title, body, starts_at, ends_at, status |
-| `settings` | key, value |
+| `settings` | key, value (JSON; typed groups via settings service) |
 | `audit_logs` | actor_id, action, target, created_at |
 
 - `utf8mb4` on all tables (required for Hangul).
-- Store UTC; display in the user's time zone.
+- Store UTC; display in the configured site timezone.
 - Unique `(attempt_id, question_id)`; autosave uses upsert.
 - Snapshot questions and answer keys server-side when an attempt starts, so later edits do not change old results.
 - Change the schema only through migration files.
@@ -114,17 +148,17 @@ Rules:
 ## 9. Exam Integrity (MANDATORY)
 - The server owns timers and deadlines; the browser timer is display only.
 - Reject answers after the deadline (max 5 s tolerance).
-- NEVER send `is_correct` or explanations to the client before the attempt is finished. In practice mode, send them only for a question already answered and locked.
+- NEVER send `is_correct` or explanations to the client before the attempt is finished. In practice mode, send them only for a question already answered and locked (or per exam setting for when explanations show).
 - Score on the server; submit is idempotent.
-- Students can access only their own attempts.
+- Members can access only their own attempts.
 - Serve audio through `/api/media/[id]` with a session check and HTTP Range support (needed for iPhone Safari).
-- Record the audio play limit on the server.
+- Record the audio play limit on the server (default from exam settings).
 - Start audio from a user tap; mobile browsers block autoplay.
 
 ## 10. Security, UI, Content
-- Rate limit login and register.
+- Rate limit login and register (values from settings).
 - Uploads: check MIME from file content, limit size, rename to UUID.
-- Render question text as plain text; no `dangerouslySetInnerHTML`.
+- Render question and CMS text as plain text; no `dangerouslySetInnerHTML` for user/admin free text.
 - Validate env with Zod at startup. Provide `.env.example`; never commit secrets.
 - Create admins with `scripts/create-admin.ts`; no default password.
 - Mobile-first, test at 375 px, touch targets at least 44 px.
@@ -152,12 +186,12 @@ Each phase ends only when its checks pass.
 | # | Phase | Done when |
 |---|---|---|
 | 1 | Setup: project, git, env, database, migrations, health | App builds, migrations run |
-| 2 | Auth and roles | Register, login, logout, admin guard tested |
+| 2 | Auth and roles | Single login, member/admin roles, register, logout, admin 403 guard tested |
 | 3 | Admin: questions, media, packages, sample seed | Full CRUD works |
 | 4 | Exam engine: attempt, timer, autosave, scoring | Integrity tests pass |
-| 5 | Results, history, practice mode | Student flow works end to end |
-| 6 | Admin: overview, recap, results, students, analysis, export, CSV import | Numbers match database |
-| 7 | Visitors, announcements, settings, activity log | All section 7 menus work |
+| 5 | Results, history, practice mode | Member flow works end to end |
+| 6 | Admin: overview, recap, results, members, analysis, export, CSV import | Numbers match database |
+| 7 | Visitors, announcements, **full settings panel**, activity log | All section 7 menus work; settings apply without redeploy |
 | 8 | Hardening, E2E, deploy (`output: "standalone"`, systemd, Caddy/Nginx, backups of MySQL and `storage/`), README | Definition of Done met |
 
 ## 13. Checkpoint Rules (MANDATORY)
@@ -205,6 +239,7 @@ Next step: <exact action, file path, command>
 ## 16. Definition of Done
 - Register → exam → submit → result passes E2E on a mobile viewport.
 - Tests prove answer keys do not leak, late answers are rejected, and users cannot open others' attempts.
+- Tests prove single login role redirects, member blocked from `/admin` with 403, and settings defaults/validation.
 - A fresh install works by following `README.md` alone.
 
 <!-- BEGIN:nextjs-agent-rules -->

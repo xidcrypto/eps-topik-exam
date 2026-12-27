@@ -1,7 +1,7 @@
 # Progress
-Last updated: 2026-12-27 13:45 UTC
-Current phase: 5 — Results and practice (complete)
-Next step: Start Phase 6 — admin overview, recap, exam results, students, analysis, export.
+Last updated: 2026-12-27 14:20 UTC
+Current phase: 7 — Visitors and system (settings first); Phase 2 extras in progress
+Next step: Rename role student→member (migration + code); implement typed settings service and /admin/settings; wire global reads; tests; verify; commit.
 
 ## Phases
 - [x] 1 Setup
@@ -14,26 +14,35 @@ Next step: Start Phase 6 — admin overview, recap, exam results, students, anal
 - [ ] 8 Hardening and deploy
 
 ## Current phase tasks
-- [x] Practice mode: package + by-category start; no timers; lock answer and reveal explanation only for locked items.
-- [x] Exam UI practice feedback + dashboard/practice entry points.
-- [x] Attempt history page (pagination, filters) and enhanced results with per-attempt category breakdown.
-- [x] Weakest categories summary from finished attempts.
-- [x] Tests + lint/typecheck/build; mark Phase 5 done.
+### Phase 2 extras (finished phase — do now)
+- [ ] Single login docs already match `/login`; ensure no admin-only login route.
+- [ ] Rename role `student` → `member` (schema + migration + all code/tests/UI).
+- [ ] Member hitting `/admin` gets 403; login redirects by DB role; generic login error; rate limit.
+- [ ] Tests for role redirects and blocked member access.
+
+### Phase 7 — Settings (this slice)
+- [ ] Typed settings Zod schema + defaults + cached settings service (invalidate on save).
+- [ ] Admin `/admin/settings` tabs: general, appearance, SEO, exam, accounts, content, maintenance, visitors.
+- [ ] Audit log on every change; reset-per-tab with confirmation; no secrets in panel.
+- [ ] Apply settings globally (layout, SEO, footer, registration, session, rate limit, exam defaults, maintenance gate).
+- [ ] Content pages privacy/terms/FAQ from settings; announcements hook.
+- [ ] Tests + lint/typecheck/test/build; commit.
+
+### Phase 6 (later)
+- [ ] Admin overview, recap, exam results, members, analysis, export.
+
+### Phase 7 remainder (later)
+- [ ] Visitors tracking UI + activity log browser (settings enables tracking).
 
 ## Decisions
-- Phase 4 complete. Phase 5 adds practice mode, history, and weakest-category insights.
-- Practice never uses section deadlines; keys/explanations only for locked (answered) questions while in progress.
-- Category practice can start without a package (`package_id` nullable; `source_category_id` set).
-- History lists only the signed-in student’s attempts; scores come from stored server results.
-- Migration `0005` makes `attempts.package_id` nullable and adds `source_category_id`.
+- Phases 1–5 complete. Implementing Phase 2 role rename + Phase 7 settings before Phase 6 reporting, per new AGENTS requirements.
+- Role enum is `member` | `admin`. Public register always creates `member`.
+- Settings stored as JSON groups in `settings` table keys (`general`, `appearance`, …); legacy `registration_open` / `site_name` migrated into groups.
+- Exam defaults from settings seed new packages and audio limits; frozen attempt snapshots keep old values.
+- Maintenance mode blocks non-admin pages; `/login` and `/admin` remain reachable for admins.
 
 ## Known issues
 - None identified.
 
 ## Last check results (lint / typecheck / test / build)
-- Phase 5 final: lint and typecheck passed.
-- Vitest unit: 35 tests passed (category stats + practice reveal helpers).
-- Vitest integration: 10 real-MySQL tests passed (includes practice lock/reveal + history/weakest).
-- Database check passed.
-- Playwright: 4 tests passed at 375px.
-- Production build passed (`/practice`, `/history` routes included).
+- Phase 5 final: all green (see prior checkpoint).
