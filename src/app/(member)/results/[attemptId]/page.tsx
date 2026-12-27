@@ -1,11 +1,10 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { ArrowRight, BookOpen, History } from "lucide-react";
+import { StartCategoryPracticeForm, StartPackageAttemptForm } from "@/components/exam/start-attempt-form";
 import { ScaleBar } from "@/components/motion/bars";
+import { ReviewFilters } from "@/components/results/review-filters";
 import { ScoreReveal } from "@/components/results/score-reveal";
-import { Badge } from "@/components/ui/badge";
 import { buttonClassName } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { pageMetadata } from "@/lib/seo";
 import { requireUser } from "@/server/auth/session";
 import { getAttemptForStudent } from "@/server/services/exam";
@@ -23,6 +22,13 @@ function sectionName(section: string) {
   return section === "reading" ? "Membaca" : "Mendengar";
 }
 
+function formatUsed(start: string, end: string | null) {
+  if (!end) return "—";
+  const minutes = Math.max(0, Math.round((new Date(end).getTime() - new Date(start).getTime()) / 60_000));
+  if (minutes < 60) return `${minutes} mnt`;
+  return `${Math.floor(minutes / 60)} jam ${minutes % 60} mnt`;
+}
+
 export default async function ResultsPage({ params }: PageProps) {
   const user = await requireUser();
   const { attemptId } = await params;
@@ -36,152 +42,174 @@ export default async function ResultsPage({ params }: PageProps) {
   }
 
   const attempt = result.attempt;
-  if (attempt.status === "in_progress") {
-    redirect(`/exam/${attemptId}`);
-  }
+  if (attempt.status === "in_progress") redirect(`/exam/${attemptId}`);
 
   const scores = attempt.scores;
-  const categoryStats = attempt.categoryStats ?? [];
   const passed = Boolean(scores?.passed);
+  const correct = scores?.correctCount ?? 0;
+  const answered = scores?.answeredCount ?? 0;
+  const total = scores?.totalQuestions ?? attempt.questions.length;
+  const wrong = Math.max(0, answered - correct);
+  const empty = Math.max(0, total - answered);
+  const percent = scores && scores.maxTotal > 0 ? Math.round((scores.total / scores.maxTotal) * 100) : 0;
+  const statusLabel =
+    attempt.status === "expired" ? "Waktu habis" : passed ? "Lulus (latihan)" : "Belum lulus (latihan)";
+  const weakest = [...(attempt.categoryStats ?? [])].sort((a, b) => a.rate - b.rate).slice(0, 3);
+
+  const reviewItems = attempt.questions.map((question, index) => {
+    const answer = attempt.answers[question.id];
+    const chosen = answer?.optionId ?? null;
+    const key = question.options.find((option) => "isCorrect" in option && option.isCorrect);
+    return {
+      id: question.id,
+      index: index + 1,
+      section: question.section,
+      categoryName: question.categoryName,
+      prompt: question.prompt,
+      passage: question.passage ?? null,
+      explanation: "explanation" in question && question.explanation ? question.explanation : null,
+      isCorrect: Boolean(chosen && key && chosen === key.id),
+      unanswered: !chosen,
+      flagged: Boolean(answer?.flagged),
+      options: question.options.map((option) => ({
+        id: option.id,
+        text: option.text,
+        isKey: Boolean("isCorrect" in option && option.isCorrect),
+        isChosen: chosen === option.id,
+        imageId: option.imageId ?? null,
+      })),
+    };
+  });
 
   return (
-    <div className="bg-mesh min-h-full">
-      <div className="mx-auto w-full max-w-3xl space-y-6 px-4 py-10 sm:px-6">
-        <section className="surface-card animate-fade-up space-y-8 p-6 sm:p-8">
-          <div className="space-y-3 text-center sm:text-left">
-            <div className="flex flex-wrap justify-center gap-2 sm:justify-start">
-              <Badge tone={attempt.status === "expired" ? "warning" : passed ? "success" : "warning"}>
-                {attempt.status === "expired"
-                  ? "Waktu habis"
-                  : passed
-                    ? "Lulus (latihan)"
-                    : "Belum lulus (latihan)"}
-              </Badge>
-              <Badge>{attempt.mode === "practice" ? "Latihan" : "Simulasi"}</Badge>
-            </div>
-            <h1 className="text-3xl font-bold tracking-tight">
+    <div className="bg-background">
+      <div className="mx-auto w-full max-w-lg px-4 pb-6 pt-4">
+        <section className="space-y-3">
+          <div>
+            <h1 className="text-xl font-bold tracking-tight">
               {attempt.mode === "practice" ? "Hasil latihan" : "Hasil simulasi"}
             </h1>
-            <p className="text-muted-foreground">{attempt.packageTitle}</p>
-            <p className="text-sm text-muted-foreground">
-              Nilai lulus di situs ini hanya untuk latihan. Seleksi EPS-TOPIK resmi juga bergantung pada ranking dan kuota.
-            </p>
+            <p className="truncate text-sm text-muted-foreground">{attempt.packageTitle}</p>
           </div>
 
-          {scores ? (
-            <div className="grid gap-6 sm:grid-cols-[auto_1fr] sm:items-center">
-              <ScoreReveal total={scores.total} maxTotal={scores.maxTotal} passed={passed} />
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div className="rounded-xl border border-border p-4">
-                  <p className="text-sm text-muted-foreground">Skor total</p>
-                  <p className="mt-1 text-2xl font-bold tabular-nums">
-                    {scores.total}
-                    <span className="text-base font-medium text-muted-foreground"> / {scores.maxTotal}</span>
-                  </p>
-                  <p className="mt-1 text-xs text-muted-foreground">Ambang lulus: {scores.passingScore}</p>
-                </div>
-                <div className="rounded-xl border border-border p-4">
-                  <p className="text-sm text-muted-foreground">Jawaban benar</p>
-                  <p className="mt-1 text-2xl font-bold tabular-nums">
-                    {scores.correctCount}
-                    <span className="text-base font-medium text-muted-foreground"> / {scores.totalQuestions}</span>
-                  </p>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    Dijawab {scores.answeredCount} · {scores.pointsPerQuestion} poin/soal
-                  </p>
-                </div>
-              </div>
-            </div>
-          ) : (
-            <p className="text-muted-foreground">Skor belum tersedia.</p>
-          )}
+          <div className="flex items-center gap-3">
+            {scores ? (
+              <ScoreReveal
+                compact
+                total={scores.total}
+                maxTotal={scores.maxTotal}
+                passed={passed}
+                label={statusLabel}
+                className="shrink-0"
+              />
+            ) : (
+              <p className="text-sm text-muted-foreground">Skor belum tersedia.</p>
+            )}
+            <ul className="grid min-w-0 flex-1 grid-cols-3 gap-1 text-center">
+              {[
+                { label: "Benar", value: correct, tone: "text-success" },
+                { label: "Salah", value: wrong, tone: "text-destructive" },
+                { label: "Kosong", value: empty, tone: "text-muted-foreground" },
+              ].map((item) => (
+                <li key={item.label} className="rounded-xl border border-border bg-card px-1 py-2">
+                  <p className={`text-lg font-bold tabular-nums ${item.tone}`}>{item.value}</p>
+                  <p className="text-[11px] font-medium text-muted-foreground">{item.label}</p>
+                </li>
+              ))}
+            </ul>
+          </div>
 
+          <p className="text-sm font-medium">Waktu {formatUsed(attempt.startedAt, attempt.submittedAt)}</p>
           {scores ? (
-            <div className="space-y-3">
-              <h2 className="text-lg font-semibold">Per bagian</h2>
-              <div className="grid gap-3 sm:grid-cols-2">
-                {(["reading", "listening"] as const).map((section) => {
-                  const max = scores.maxBySection[section];
-                  if (max == null) return null;
-                  const got = scores.bySection[section] ?? 0;
-                  const pct = max > 0 ? Math.round((got / max) * 100) : 0;
-                  return (
-                    <div key={section} className="rounded-xl border border-border p-4">
-                      <div className="flex items-center justify-between gap-2">
-                        <p className="text-sm font-medium">{sectionName(section)}</p>
-                        <p className="text-sm font-semibold tabular-nums">
-                          {got}/{max}
-                        </p>
-                      </div>
-                      <div className="mt-3">
-                        <ScaleBar percent={pct} />
-                      </div>
-                      <p className="mt-1 text-xs text-muted-foreground">{pct}%</p>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
+            <p className="text-xs leading-5 text-muted-foreground">
+              Nilai lulus latihan {scores.passingScore}. Seleksi resmi juga bergantung pada ranking dan kuota.
+            </p>
+          ) : null}
+          {!passed ? (
+            <p className="text-sm leading-6 text-foreground">
+              {percent < 40
+                ? "Awal yang baik. Ulangi soal yang salah — skor naik dari latihan yang terarah."
+                : "Hampir. Fokus pada kategori terlemah, lalu ulangi."}
+            </p>
           ) : null}
 
-          {categoryStats.length ? (
-            <div className="space-y-3">
-              <h2 className="text-lg font-semibold">Per kategori (sesi ini)</h2>
-              <ul className="space-y-2">
-                {categoryStats.map((row) => (
-                  <li
-                    key={row.categoryId}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border px-3 py-2.5 text-sm"
-                  >
-                    <span>
+          <div className="flex flex-col gap-2">
+            <a href="#pembahasan" className={buttonClassName({ size: "lg", className: "w-full" })}>
+              Lihat pembahasan
+            </a>
+            {attempt.packageId ? (
+              <StartPackageAttemptForm
+                packageId={attempt.packageId}
+                mode={attempt.mode}
+                label="Ulangi"
+                variant="outline"
+                block
+              />
+            ) : attempt.sourceCategoryId ? (
+              <StartCategoryPracticeForm categoryId={attempt.sourceCategoryId} label="Ulangi" block />
+            ) : (
+              <Link href="/practice" className={buttonClassName({ variant: "outline", size: "lg", className: "w-full" })}>
+                Ulangi
+              </Link>
+            )}
+            <Link href="/dashboard" className={buttonClassName({ variant: "ghost", size: "lg", className: "w-full" })}>
+              Ke dasbor
+            </Link>
+          </div>
+        </section>
+
+        {scores ? (
+          <section className="mt-6 grid gap-2 sm:grid-cols-2" aria-label="Skor per bagian">
+            {(["reading", "listening"] as const).map((section) => {
+              const max = scores.maxBySection[section];
+              if (max == null) return null;
+              const got = scores.bySection[section] ?? 0;
+              const pct = max > 0 ? Math.round((got / max) * 100) : 0;
+              return (
+                <div key={section} className="rounded-xl border border-border bg-card p-3">
+                  <div className="flex items-center justify-between text-sm">
+                    <p className="font-medium">{sectionName(section)}</p>
+                    <p className="font-semibold tabular-nums">
+                      {got}/{max}
+                    </p>
+                  </div>
+                  <div className="mt-2">
+                    <ScaleBar percent={pct} />
+                  </div>
+                </div>
+              );
+            })}
+          </section>
+        ) : null}
+
+        <section id="pembahasan" className="mt-6 scroll-mt-20 space-y-4">
+          <h2 className="text-lg font-bold tracking-tight">Pembahasan</h2>
+          {weakest.length ? (
+            <div>
+              <h3 className="text-sm font-semibold">Kategori terlemah</h3>
+              <ul className="mt-2 space-y-1">
+                {weakest.map((row) => (
+                  <li key={row.categoryId} className="flex items-center justify-between gap-2 rounded-xl border border-border bg-card px-3 py-2 text-sm">
+                    <span className="min-w-0 truncate">
                       {row.categoryName}
                       <span className="text-muted-foreground"> · {sectionName(row.section)}</span>
                     </span>
-                    <span className="font-medium tabular-nums">
-                      {row.correct}/{row.total} ({Math.round(row.rate * 100)}%)
-                    </span>
+                    <span className="shrink-0 font-semibold tabular-nums">{Math.round(row.rate * 100)}%</span>
                   </li>
                 ))}
               </ul>
             </div>
           ) : null}
-
-          <div className="flex flex-wrap gap-3">
-            <Link href={`/results/${attemptId}/print`} className={buttonClassName({ variant: "outline" })}>
+          <ReviewFilters questions={reviewItems} />
+          <div className="flex flex-wrap gap-3 text-sm">
+            <Link href={`/results/${attemptId}/print`} className="font-semibold text-primary underline-offset-4 hover:underline">
               Cetak laporan
             </Link>
-            <Link href={`/results/${attemptId}/certificate`} className={buttonClassName({ variant: "outline" })}>
+            <Link href={`/results/${attemptId}/certificate`} className="font-semibold text-primary underline-offset-4 hover:underline">
               Sertifikat latihan
-            </Link>
-            <Link href={`/results/${attemptId}/review`} className={buttonClassName({ size: "lg" })}>
-              Tinjau jawaban
-              <ArrowRight className="h-4 w-4" aria-hidden />
-            </Link>
-            <Link href="/dashboard" className={buttonClassName({ variant: "outline" })}>
-              Dasbor
-            </Link>
-            <Link href="/history" className={buttonClassName({ variant: "ghost" })}>
-              <History className="h-4 w-4" aria-hidden />
-              Riwayat
-            </Link>
-            <Link href="/practice" className={buttonClassName({ variant: "ghost" })}>
-              <BookOpen className="h-4 w-4" aria-hidden />
-              Latihan lagi
             </Link>
           </div>
         </section>
-
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Catatan</CardTitle>
-            <CardDescription>
-              Lulus di platform ini menandakan Anda mencapai ambang paket. Keputusan seleksi resmi HRD Korea terpisah.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="text-sm text-muted-foreground">
-            Gunakan tinjauan jawaban untuk fokus pada kategori dengan persentase benar terendah.
-          </CardContent>
-        </Card>
       </div>
     </div>
   );

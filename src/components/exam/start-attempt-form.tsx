@@ -12,11 +12,13 @@ export function StartPackageAttemptForm({
   mode,
   label,
   variant = "primary",
+  block = false,
 }: {
   packageId: string;
   mode: "simulation" | "practice";
   label: string;
   variant?: "primary" | "secondary" | "outline";
+  block?: boolean;
 }) {
   const [state, action, pending] = useActionState(startSimulationAction, initial);
 
@@ -24,7 +26,7 @@ export function StartPackageAttemptForm({
     <form action={action} className="space-y-2">
       <input type="hidden" name="packageId" value={packageId} />
       <input type="hidden" name="mode" value={mode} />
-      <Button type="submit" disabled={pending} variant={variant} className="w-full sm:w-auto">
+      <Button type="submit" disabled={pending} variant={variant} className={block ? "w-full" : "w-full sm:w-auto"}>
         {pending ? "Memulai…" : label}
       </Button>
       {state.message ? (
@@ -39,16 +41,18 @@ export function StartPackageAttemptForm({
 export function StartCategoryPracticeForm({
   categoryId,
   label = "Latihan kategori",
+  block = false,
 }: {
   categoryId: string;
   label?: string;
+  block?: boolean;
 }) {
   const [state, action, pending] = useActionState(startCategoryPracticeAction, initial);
 
   return (
     <form action={action} className="space-y-2">
       <input type="hidden" name="categoryId" value={categoryId} />
-      <Button type="submit" disabled={pending} variant="outline" className="w-full sm:w-auto">
+      <Button type="submit" disabled={pending} variant="outline" className={block ? "w-full" : "w-full sm:w-auto"}>
         {pending ? "Memulai…" : label}
       </Button>
       {state.message ? (

@@ -12,11 +12,15 @@ export function ScoreReveal({
   maxTotal,
   passed,
   className,
+  compact = false,
+  label,
 }: {
   total: number;
   maxTotal: number;
   passed: boolean;
   className?: string;
+  compact?: boolean;
+  label?: string;
 }) {
   const reduce = useReducedMotion();
   const percent = maxTotal > 0 ? Math.round((total / maxTotal) * 100) : 0;
@@ -28,7 +32,7 @@ export function ScoreReveal({
     <div className={cn("relative flex flex-col items-center gap-3", className)}>
       <PassConfetti active={passed} />
       <motion.div
-        className="relative h-36 w-36"
+        className={compact ? "relative h-24 w-24" : "relative h-36 w-36"}
         initial={reduce ? false : { opacity: 0, scale: 0.94 }}
         animate={{ opacity: 1, scale: 1 }}
         transition={{ duration: 0.32, ease }}
@@ -48,7 +52,7 @@ export function ScoreReveal({
           />
         </svg>
         <div className="absolute inset-0 flex flex-col items-center justify-center">
-          <p className="text-3xl font-bold tabular-nums">
+          <p className={cn("font-bold tabular-nums", compact ? "text-xl" : "text-3xl")}>
             <CountUp value={percent} />%
           </p>
           <p className="text-xs text-muted-foreground">
@@ -57,7 +61,7 @@ export function ScoreReveal({
         </div>
       </motion.div>
       <p className={cn("text-sm font-semibold", passed ? "text-success" : "text-warning")}>
-        {passed ? "Lulus (latihan)" : "Belum lulus (latihan)"}
+        {label ?? (passed ? "Lulus (latihan)" : "Belum lulus (latihan)")}
       </p>
     </div>
   );

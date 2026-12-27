@@ -14,6 +14,7 @@ type ReviewQuestion = {
   explanation: string | null;
   isCorrect: boolean;
   unanswered: boolean;
+  flagged: boolean;
   options: Array<{
     id: string;
     text: string | null;
@@ -26,10 +27,9 @@ type ReviewQuestion = {
 const filters = [
   { id: "all", label: "Semua" },
   { id: "wrong", label: "Salah" },
-  { id: "correct", label: "Benar" },
   { id: "empty", label: "Kosong" },
-  { id: "reading", label: "Membaca" },
-  { id: "listening", label: "Mendengar" },
+  { id: "unsure", label: "Ragu" },
+  { id: "correct", label: "Benar" },
 ] as const;
 
 type FilterId = (typeof filters)[number]["id"];
@@ -46,10 +46,8 @@ export function ReviewFilters({ questions }: { questions: ReviewQuestion[] }) {
           return q.isCorrect;
         case "empty":
           return q.unanswered;
-        case "reading":
-          return q.section === "reading";
-        case "listening":
-          return q.section === "listening";
+        case "unsure":
+          return q.flagged;
         default:
           return true;
       }

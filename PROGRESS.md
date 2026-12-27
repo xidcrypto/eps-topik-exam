@@ -1,7 +1,7 @@
 # Progress
-Last updated: 2026-12-27 19:05 UTC
+Last updated: 2026-12-27 19:25 UTC
 Current phase: 14 — Compact member screens
-Next step: Rebuild the result summary so the score fits without scrolling (section 10E.D).
+Next step: Screenshot 375/430/1440, fix overflow, then lint, typecheck, test, and build.
 
 ## Phases
 - [x] 1 Setup
@@ -62,7 +62,7 @@ Next step: Rebuild the result summary so the score fits without scrolling (secti
 - [x] 14.2 Header: one row, menu sheet, no duplicate top menu
 - [x] 14.3 Landing: hero, preview, facts, 3 steps, no blobs
 - [x] 14.4 Exam and practice screen: compact chrome, options, bottom bar
-- [ ] 14.5 Result screen: ring, counts, review filters
+- [x] 14.5 Result screen: ring, counts, review filters
 - [ ] 14.6 Screenshots at 375/430/1440, fix overflow, lint/typecheck/test/build
 
 ## Decisions

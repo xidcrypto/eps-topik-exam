@@ -49,6 +49,7 @@ export default async function ReviewPage({ params }: PageProps) {
       explanation: "explanation" in question && question.explanation ? question.explanation : null,
       isCorrect,
       unanswered,
+      flagged: Boolean(answer?.flagged),
       options: question.options.map((option) => ({
         id: option.id,
         text: option.text,
