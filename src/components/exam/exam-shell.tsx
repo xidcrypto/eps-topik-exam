@@ -71,6 +71,7 @@ export function ExamShell({ initial }: { initial: StudentAttemptView }) {
   const timerRef = useRef<HTMLSpanElement | null>(null);
   const reloadedRef = useRef(false);
   const pendingQueueRef = useRef<Array<{ questionId: string; optionId?: string | null; flagged?: boolean }>>([]);
+  const confirmedAnswersRef = useRef(initial.answers);
 
   const answers = useMemo(
     () => ({ ...initial.answers, ...localAnswers }),
@@ -136,6 +137,20 @@ export function ExamShell({ initial }: { initial: StudentAttemptView }) {
       });
       if (!result.ok) {
         setSaveState("error");
+        if (result.rejected) {
+          setSaveMessage(result.message ?? "Jawaban ditolak. Perubahan dibatalkan.");
+          pendingQueueRef.current = pendingQueueRef.current.filter((item) => item.questionId !== patch.questionId);
+          const confirmed = confirmedAnswersRef.current[patch.questionId];
+          setLocalAnswers((prev) => {
+            if (!confirmed) {
+              const next = { ...prev };
+              delete next[patch.questionId];
+              return next;
+            }
+            return { ...prev, [patch.questionId]: confirmed };
+          });
+          return false;
+        }
         setSaveMessage(result.message ?? "Gagal menyimpan. Akan dicoba lagi saat online.");
         pendingQueueRef.current = [
           ...pendingQueueRef.current.filter((item) => item.questionId !== patch.questionId),
@@ -143,6 +158,22 @@ export function ExamShell({ initial }: { initial: StudentAttemptView }) {
         ];
         return false;
       }
+      confirmedAnswersRef.current = {
+        ...confirmedAnswersRef.current,
+        [patch.questionId]: {
+          optionId:
+            patch.optionId === undefined
+              ? confirmedAnswersRef.current[patch.questionId]?.optionId ?? null
+              : patch.optionId,
+          flagged:
+            patch.flagged === undefined
+              ? confirmedAnswersRef.current[patch.questionId]?.flagged ?? false
+              : patch.flagged,
+          audioPlays: confirmedAnswersRef.current[patch.questionId]?.audioPlays ?? 0,
+          locked: result.locked ?? confirmedAnswersRef.current[patch.questionId]?.locked ?? false,
+          updatedAt: result.updatedAt ?? new Date().toISOString(),
+        },
+      };
       pendingQueueRef.current = pendingQueueRef.current.filter((item) => item.questionId !== patch.questionId);
       setSaveState("saved");
       setSaveMessage(result.locked ? "Jawaban dikunci" : "Tersimpan otomatis");
@@ -272,6 +303,7 @@ export function ExamShell({ initial }: { initial: StudentAttemptView }) {
   };
 
   const selectQuestion = (id: string) => {
+    // Client state only — no navigation, so question switches stay instant.
     setCurrentId(id);
     setImageLightbox(false);
     setNavOpen(false);

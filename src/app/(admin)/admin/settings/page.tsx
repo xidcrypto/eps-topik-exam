@@ -1,4 +1,6 @@
+import { Suspense } from "react";
 import { SettingsForm } from "@/components/admin/settings-form";
+import { RouteSkeleton } from "@/components/spa/route-skeleton";
 import { Badge } from "@/components/ui/badge";
 import { pageMetadata } from "@/lib/seo";
 import { requireAdmin } from "@/server/auth/session";
@@ -26,7 +28,9 @@ export default async function AdminSettingsPage() {
           Setiap simpan dicatat di log aktivitas.
         </p>
       </div>
-      <SettingsForm initial={settings} />
+      <Suspense fallback={<RouteSkeleton />}>
+        <SettingsForm initial={settings} />
+      </Suspense>
     </div>
   );
 }

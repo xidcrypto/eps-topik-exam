@@ -139,7 +139,7 @@ export async function saveAnswerAction(input: {
   try {
     const user = await guardStudentMutation();
     const parsed = saveAnswerSchema.safeParse(input);
-    if (!parsed.success) return { ok: false, message: "Data jawaban tidak valid." };
+    if (!parsed.success) return { ok: false, rejected: true, message: "Data jawaban tidak valid." };
 
     const record = await getAttemptRecord(parsed.data.attemptId);
     if (record && record.userId === user.id) {
@@ -147,7 +147,7 @@ export async function saveAnswerAction(input: {
         attempt: record,
         deviceToken: await deviceTokenForAttempt(parsed.data.attemptId),
       });
-      if (!device.ok) return { ok: false, message: device.message };
+      if (!device.ok) return { ok: false, rejected: true, message: device.message };
     }
 
     const result = await saveAnswer({
@@ -157,7 +157,7 @@ export async function saveAnswerAction(input: {
       optionId: parsed.data.optionId,
       flagged: parsed.data.flagged,
     });
-    if (!result.ok) return { ok: false, message: result.message };
+    if (!result.ok) return { ok: false, rejected: true, message: result.message };
     return {
       ok: true,
       updatedAt: result.updatedAt,

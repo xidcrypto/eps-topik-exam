@@ -35,6 +35,8 @@ export type StartAttemptState = {
 export type SaveAnswerState = {
   ok?: boolean;
   message?: string;
+  /** Server refused the write. The client must roll back. Absent on transient failures. */
+  rejected?: boolean;
   updatedAt?: string;
   audioPlays?: number;
   locked?: boolean;

@@ -1,8 +1,10 @@
 "use client";
 
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useActionState, useMemo, useState } from "react";
 import { resetSettingsAction, saveSettingsAction, type SettingsActionState } from "@/server/actions/settings";
-import type { AppSettings, SettingsGroup } from "@/lib/settings/schema";
+import { settingsGroups, type AppSettings, type SettingsGroup } from "@/lib/settings/schema";
 import { Button } from "@/components/ui/button";
 import { Input, Label, Select, TextArea } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
@@ -38,8 +40,14 @@ function Field({
   );
 }
 
+function isSettingsTab(value: string | null): value is SettingsGroup {
+  return settingsGroups.includes(value as SettingsGroup);
+}
+
 export function SettingsForm({ initial }: { initial: AppSettings }) {
-  const [tab, setTab] = useState<SettingsGroup>("general");
+  const searchParams = useSearchParams();
+  const requested = searchParams.get("tab");
+  const tab: SettingsGroup = isSettingsTab(requested) ? requested : "general";
   const [draft, setDraft] = useState<AppSettings>(initial);
   const [saveState, saveAction, savePending] = useActionState(saveSettingsAction, initialState);
   const [resetState, resetAction, resetPending] = useActionState(resetSettingsAction, initialState);
@@ -57,17 +65,19 @@ export function SettingsForm({ initial }: { initial: AppSettings }) {
     <div className="space-y-6">
       <div className="flex flex-wrap gap-2">
         {tabs.map((item) => (
-          <button
+          <Link
             key={item.id}
-            type="button"
+            href={`/admin/settings?tab=${item.id}`}
+            scroll={false}
+            prefetch
+            aria-current={tab === item.id ? "page" : undefined}
             className={cn(
-              "min-h-11 rounded-lg border px-3 text-sm font-medium",
+              "inline-flex min-h-11 items-center rounded-lg border px-3 text-sm font-medium",
               tab === item.id ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card hover:bg-muted",
             )}
-            onClick={() => setTab(item.id)}
           >
             {item.label}
-          </button>
+          </Link>
         ))}
       </div>
 
