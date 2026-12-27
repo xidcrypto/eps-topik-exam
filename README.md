@@ -1,10 +1,10 @@
 # EPS-TOPIK Practice
 
-An independent EPS-TOPIK practice website for Indonesian workers. UI text is Indonesian; future questions are Korean. This is not an official HRD Korea website.
+An independent EPS-TOPIK practice website for Indonesian workers. UI text is Indonesian; question content is Korean. This is not an official HRD Korea website.
 
 ## Current scope
 
-Phases 1–2 provide the Next.js application shell, system light/dark theme, Noto Sans KR, validated environment, MySQL database, versioned migrations, readiness endpoint, student registration/login/logout, database sessions, and admin access guards. Exam content and full dashboards are later phases. See `PROGRESS.md` for verified status and the next task.
+Phases 1–3 provide the application shell, authentication, admin content management (categories, media, questions, packages, CSV import), sample seed package, responsive UI with motion, and SEO foundations (`metadata`, Open Graph image, `sitemap.xml`, `robots.txt`, JSON-LD). Exam attempts and student practice modes are later phases. See `PROGRESS.md` for verified status and the next task.
 
 ## Requirements
 
@@ -40,7 +40,7 @@ pnpm dev
 
 Open <http://localhost:3000>. Development and production commands bind to localhost by default. The database is also bound to localhost and persists in the `mysql_data` Docker volume. `docker compose stop` stops it without deleting data. Changing environment passwords does not change existing database accounts in an initialized volume.
 
-`db:seed` inserts missing initial settings without overwriting existing values. It does not create an administrator. Registration starts closed until you run `pnpm registration:open`. The sample question package will be added in Phase 3.
+`db:seed` inserts missing initial settings without overwriting existing values, and seeds one **sample** package (20 reading + 20 listening) labeled as non-official. Listening items stay draft until real audio is uploaded (placeholders are labeled). It does not create an administrator. Registration starts closed until you run `pnpm registration:open`.
 
 ## Create an administrator
 
@@ -67,12 +67,29 @@ pnpm registration:close
 
 Closed registration hides the form and is also enforced in the register Server Action. Opening registration does not create accounts by itself.
 
+## Admin content
+
+After signing in as an administrator, open `/admin`:
+
+| Area | Path | Notes |
+| --- | --- | --- |
+| Overview | `/admin` | Live counts from the database |
+| Categories | `/admin/categories` | Reading / listening groups |
+| Questions | `/admin/questions` | Draft/published CRUD, filters, pagination |
+| CSV import | `/admin/questions/import` | Preview with per-row errors; imports as draft |
+| Packages | `/admin/packages` | Section order, durations, points, passing score in package config |
+| Media | `/admin/media` | Image/audio upload with magic-byte MIME checks |
+
+Media files live under `STORAGE_DIR` (outside `public/`) and are served only through authenticated `/api/media/[id]` with HTTP Range support.
+
+CSV columns: `section,category,prompt,option1,option2,option3,option4,correct` plus optional `passage,explanation`.
+
 ## Environment
 
 | Variable | Purpose |
 | --- | --- |
 | `DATABASE_URL` | MySQL connection URL, required by app and database scripts |
-| `APP_URL` | HTTP(S) origin for the application and trusted Server Action origin checks |
+| `APP_URL` | HTTP(S) origin for the application, metadata base URL, and trusted Server Action origin checks |
 | `STORAGE_DIR` | Private media directory, defaults to `./storage` |
 | `MYSQL_DATABASE`, `MYSQL_USER`, `MYSQL_PASSWORD` | Local Compose database setup |
 | `MYSQL_ROOT_PASSWORD` | Local MySQL administrative password |
@@ -91,9 +108,16 @@ Set `APP_URL` to the exact origin users open in the browser (scheme, host, and p
 - Login and registration are rate limited in MySQL. No client-provided IP headers are trusted or stored for this feature.
 - Public UI text is Indonesian. See `/privacy` for the current privacy notice.
 
+## UI, motion, and SEO
+
+- Mobile-first layout with sticky header, admin drawer under large breakpoints, and touch targets ≥ 44 px.
+- System light/dark theme and Noto Sans KR.
+- CSS motion utilities respect `prefers-reduced-motion`.
+- SEO: title template, Open Graph/Twitter metadata, generated OG image, `sitemap.xml`, `robots.txt`, and WebSite JSON-LD on the root layout.
+
 ## Database workflow
 
-Schema definitions live in `src/server/db/schema.ts`. Current tables include `users`, `sessions`, `settings`, and `auth_rate_limits`; additional tables will arrive in the feature phases that use them.
+Schema definitions live in `src/server/db/schema.ts`. Content tables include `categories`, `media`, `questions`, `options`, `packages`, `package_questions`, and `audit_logs`.
 
 ```bash
 # After changing the schema:
@@ -102,7 +126,9 @@ pnpm db:generate
 pnpm db:migrate
 ```
 
-Use migrations only, never `drizzle-kit push` or edits to previously applied migrations. MySQL DDL is not transactional: investigate failures before retrying. Drizzle does not express table collations, so new tables must inherit the configured utf8mb4 database default or have an accompanying custom collation migration. The existing tables have an explicit utf8mb4 migration. Database and application dates use UTC.
+Use migrations only, never `drizzle-kit push` or edits to previously applied migrations. MySQL DDL is not transactional: investigate failures before retrying. Drizzle does not express table collations, so new tables must inherit the configured utf8mb4 database default or have an accompanying custom collation migration. Database and application dates use UTC.
+
+Package section order, durations, points per question, and passing score live in package JSON config — never hardcode exam rules in feature code.
 
 `pnpm db:check` verifies tables/collations and round-trips Korean text, emoji, and a UTC timestamp inside a rolled-back transaction. It creates no permanent test users.
 
@@ -138,9 +164,9 @@ pnpm build
 pnpm start
 ```
 
-- `pnpm test` covers environment validation, password/session primitives, action boundaries, and guards.
+- `pnpm test` covers environment validation, password/session primitives, content validation/CSV, action boundaries, and guards.
 - `pnpm test:integration` exercises real MySQL auth flows against `eps_topik_test`.
-- `pnpm test:e2e` starts the app on port 3100 with `APP_URL=http://127.0.0.1:3100` from `.env.test` and runs mobile-viewport browser checks for registration, login/logout, session replay rejection, admin denial/access, registration closure, and rate limits. Fixture users are removed afterward.
+- `pnpm test:e2e` starts the app on port 3100 with `APP_URL=http://127.0.0.1:3100` from `.env.test` and runs mobile-viewport browser checks.
 - `GET /api/health` queries a migrated table and returns uncached `200` with `{"status":"ok","database":"ok"}` or `503` with `{"status":"unavailable","database":"unavailable"}`. It exposes no database credentials or error details.
 
 Production build uses standalone output. `pnpm start` runs the built app locally; service/proxy setup and backups are part of Phase 8.

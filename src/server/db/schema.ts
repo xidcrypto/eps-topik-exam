@@ -1,4 +1,20 @@
-import { boolean, datetime, index, int, json, mysqlEnum, mysqlTable, varchar } from "drizzle-orm/mysql-core";
+import {
+  boolean,
+  datetime,
+  index,
+  int,
+  json,
+  mysqlEnum,
+  mysqlTable,
+  primaryKey,
+  text,
+  uniqueIndex,
+  varchar,
+} from "drizzle-orm/mysql-core";
+import type { PackageConfig } from "@/lib/package-config";
+
+export type { PackageConfig } from "@/lib/package-config";
+export { DEFAULT_PACKAGE_CONFIG } from "@/lib/package-config";
 
 // Store instants as UTC. Datetime avoids MySQL TIMESTAMP's 2038 limit.
 export const users = mysqlTable("users", {
@@ -17,7 +33,10 @@ export const sessions = mysqlTable("sessions", {
   userId: varchar("user_id", { length: 36 }).notNull().references(() => users.id, { onDelete: "cascade" }),
   expiresAt: datetime("expires_at", { mode: "date", fsp: 3 }).notNull(),
   createdAt: datetime("created_at", { mode: "date", fsp: 3 }).notNull(),
-}, (table) => [index("sessions_user_idx").on(table.userId), index("sessions_expiry_idx").on(table.expiresAt)]);
+}, (table) => [
+  index("sessions_user_idx").on(table.userId),
+  index("sessions_expiry_idx").on(table.expiresAt),
+]);
 
 export const settings = mysqlTable("settings", {
   key: varchar("key", { length: 100 }).primaryKey(),
@@ -29,3 +48,91 @@ export const authRateLimits = mysqlTable("auth_rate_limits", {
   count: int("count", { unsigned: true }).notNull(),
   expiresAt: datetime("expires_at", { mode: "date", fsp: 3 }).notNull(),
 }, (table) => [index("auth_rate_limits_expiry_idx").on(table.expiresAt)]);
+
+export const categories = mysqlTable("categories", {
+  id: varchar("id", { length: 36 }).primaryKey(),
+  name: varchar("name", { length: 120 }).notNull(),
+  section: mysqlEnum("section", ["reading", "listening"]).notNull(),
+  createdAt: datetime("created_at", { mode: "date", fsp: 3 }).notNull(),
+}, (table) => [
+  uniqueIndex("categories_section_name_uidx").on(table.section, table.name),
+  index("categories_section_idx").on(table.section),
+]);
+
+export const media = mysqlTable("media", {
+  id: varchar("id", { length: 36 }).primaryKey(),
+  type: mysqlEnum("type", ["image", "audio"]).notNull(),
+  path: varchar("path", { length: 255 }).notNull(),
+  mime: varchar("mime", { length: 100 }).notNull(),
+  size: int("size", { unsigned: true }).notNull(),
+  originalName: varchar("original_name", { length: 255 }).notNull(),
+  createdBy: varchar("created_by", { length: 36 }).references(() => users.id, { onDelete: "set null" }),
+  createdAt: datetime("created_at", { mode: "date", fsp: 3 }).notNull(),
+}, (table) => [
+  index("media_type_idx").on(table.type),
+  index("media_created_by_idx").on(table.createdBy),
+]);
+
+export const questions = mysqlTable("questions", {
+  id: varchar("id", { length: 36 }).primaryKey(),
+  categoryId: varchar("category_id", { length: 36 }).notNull().references(() => categories.id, { onDelete: "restrict" }),
+  prompt: text("prompt").notNull(),
+  passage: text("passage"),
+  imageId: varchar("image_id", { length: 36 }).references(() => media.id, { onDelete: "set null" }),
+  audioId: varchar("audio_id", { length: 36 }).references(() => media.id, { onDelete: "set null" }),
+  explanation: text("explanation"),
+  status: mysqlEnum("status", ["draft", "published"]).notNull().default("draft"),
+  createdAt: datetime("created_at", { mode: "date", fsp: 3 }).notNull(),
+  updatedAt: datetime("updated_at", { mode: "date", fsp: 3 }).notNull(),
+}, (table) => [
+  index("questions_category_idx").on(table.categoryId),
+  index("questions_status_idx").on(table.status),
+  index("questions_image_idx").on(table.imageId),
+  index("questions_audio_idx").on(table.audioId),
+]);
+
+export const options = mysqlTable("options", {
+  id: varchar("id", { length: 36 }).primaryKey(),
+  questionId: varchar("question_id", { length: 36 }).notNull().references(() => questions.id, { onDelete: "cascade" }),
+  position: int("position", { unsigned: true }).notNull(),
+  text: text("text"),
+  imageId: varchar("image_id", { length: 36 }).references(() => media.id, { onDelete: "set null" }),
+  isCorrect: boolean("is_correct").notNull().default(false),
+}, (table) => [
+  uniqueIndex("options_question_position_uidx").on(table.questionId, table.position),
+  index("options_question_idx").on(table.questionId),
+  index("options_image_idx").on(table.imageId),
+]);
+
+export const packages = mysqlTable("packages", {
+  id: varchar("id", { length: 36 }).primaryKey(),
+  title: varchar("title", { length: 200 }).notNull(),
+  description: text("description"),
+  config: json("config").$type<PackageConfig>().notNull(),
+  status: mysqlEnum("status", ["draft", "published"]).notNull().default("draft"),
+  createdAt: datetime("created_at", { mode: "date", fsp: 3 }).notNull(),
+  updatedAt: datetime("updated_at", { mode: "date", fsp: 3 }).notNull(),
+}, (table) => [index("packages_status_idx").on(table.status)]);
+
+export const packageQuestions = mysqlTable("package_questions", {
+  packageId: varchar("package_id", { length: 36 }).notNull().references(() => packages.id, { onDelete: "cascade" }),
+  questionId: varchar("question_id", { length: 36 }).notNull().references(() => questions.id, { onDelete: "restrict" }),
+  position: int("position", { unsigned: true }).notNull(),
+}, (table) => [
+  primaryKey({ columns: [table.packageId, table.questionId], name: "package_questions_pk" }),
+  uniqueIndex("package_questions_position_uidx").on(table.packageId, table.position),
+  index("package_questions_question_idx").on(table.questionId),
+]);
+
+export const auditLogs = mysqlTable("audit_logs", {
+  id: varchar("id", { length: 36 }).primaryKey(),
+  actorId: varchar("actor_id", { length: 36 }).references(() => users.id, { onDelete: "set null" }),
+  action: varchar("action", { length: 100 }).notNull(),
+  target: varchar("target", { length: 255 }).notNull(),
+  meta: json("meta").$type<Record<string, unknown>>(),
+  createdAt: datetime("created_at", { mode: "date", fsp: 3 }).notNull(),
+}, (table) => [
+  index("audit_logs_actor_idx").on(table.actorId),
+  index("audit_logs_created_idx").on(table.createdAt),
+]);
+

@@ -9,8 +9,24 @@ async function main() {
   try {
     const connection = await pool.getConnection();
     try {
-      const [tables] = await connection.query<RowDataPacket[]>("SELECT TABLE_NAME, TABLE_COLLATION FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN ('users', 'sessions', 'settings')");
-      assert.equal(tables.length, 3);
+      const expectedTables = [
+        "users",
+        "sessions",
+        "settings",
+        "auth_rate_limits",
+        "categories",
+        "media",
+        "questions",
+        "options",
+        "packages",
+        "package_questions",
+        "audit_logs",
+      ];
+      const [tables] = await connection.query<RowDataPacket[]>(
+        "SELECT TABLE_NAME, TABLE_COLLATION FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN (?)",
+        [expectedTables],
+      );
+      assert.equal(tables.length, expectedTables.length);
       assert(tables.every((table) => table.TABLE_COLLATION.startsWith("utf8mb4_")));
       await connection.beginTransaction();
       const id = randomUUID();

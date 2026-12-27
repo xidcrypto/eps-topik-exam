@@ -76,7 +76,7 @@ test("admin access is rechecked after role changes and deactivation", async ({ p
   await page.getByLabel("Kata sandi", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Masuk", exact: true }).click();
   await expect(page).toHaveURL(/\/admin$/);
-  await expect(page.getByText("Akses administrator Anda telah diverifikasi.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Kelola konten latihan" })).toBeVisible();
   await db.update(users).set({ role: "student" }).where(eq(users.email, adminEmail));
   await page.reload();
   await expect(page).toHaveURL(/\/dashboard$/);
@@ -88,7 +88,7 @@ test("admin access is rechecked after role changes and deactivation", async ({ p
 test("registration closure is visible and login rate limits are enforced", async ({ page }) => {
   await db.update(settings).set({ value: false }).where(eq(settings.key, "registration_open"));
   await page.goto("/register");
-  await expect(page.getByRole("status")).toContainText("Pendaftaran sedang ditutup");
+  await expect(page.getByText("Pendaftaran sedang ditutup")).toBeVisible();
   await expect(page.getByRole("button", { name: "Buat akun", exact: true })).toHaveCount(0);
   await db.insert(authRateLimits).values({ key: hashToken(`login:${studentEmail}`), count: 10, expiresAt: new Date(Date.now() + 60_000) })
     .onDuplicateKeyUpdate({ set: { count: 10 } });
