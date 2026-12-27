@@ -13,6 +13,7 @@ const links = [
   { href: "/admin/categories", label: "Kategori" },
   { href: "/admin/media", label: "Media" },
   { href: "/admin/questions/import", label: "Impor CSV" },
+  { href: "/admin/settings", label: "Pengaturan" },
 ] as const;
 
 export function AdminShell({

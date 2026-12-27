@@ -4,7 +4,11 @@ const mocks = vi.hoisted(() => ({ login: vi.fn(), register: vi.fn(), setCookie: 
 vi.mock("server-only", () => ({}));
 vi.mock("@/server/auth/origin", () => ({ hasTrustedOrigin: mocks.origin }));
 vi.mock("@/server/auth/service", () => ({ loginAccount: mocks.login, registerAccount: mocks.register }));
-vi.mock("@/server/auth/session", () => ({ setSessionCookie: mocks.setCookie, endCurrentSession: mocks.logout }));
+vi.mock("@/server/auth/session", () => ({
+  setSessionCookie: mocks.setCookie,
+  endCurrentSession: mocks.logout,
+  homePathForRole: (role: "admin" | "member") => (role === "admin" ? "/admin" : "/dashboard"),
+}));
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => ({ value: "old-token" }) }) }));
 vi.mock("next/navigation", () => ({ redirect: (url: string) => { throw new Error(`redirect:${url}`); } }));
 import { loginAction, logoutAction, registerAction } from "@/server/actions/auth";
@@ -27,7 +31,7 @@ describe("authentication action boundaries", () => {
     form.set("role", "admin");
     form.set("redirect", "https://untrusted.example");
     const expires = new Date();
-    mocks.register.mockResolvedValue({ ok: true, token: "fresh", expiresAt: expires, role: "student" });
+    mocks.register.mockResolvedValue({ ok: true, token: "fresh", expiresAt: expires, role: "member" });
     await expect(registerAction({}, form)).rejects.toThrow("redirect:/dashboard");
     expect(mocks.register).toHaveBeenCalledWith({ name: null, email: "student@example.invalid", password: "long test passphrase" }, "old-token");
     expect(mocks.setCookie).toHaveBeenCalledWith("fresh", expires);

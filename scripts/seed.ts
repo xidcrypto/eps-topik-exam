@@ -144,9 +144,11 @@ async function main() {
   try {
     const db = drizzle(pool);
 
+    const { SETTINGS_DEFAULTS, settingsGroups } = await import("../src/lib/settings/schema");
     await db.insert(settings).values([
-      { key: "site_name", value: "Latihan EPS-TOPIK" },
-      { key: "registration_open", value: false },
+      { key: "site_name", value: SETTINGS_DEFAULTS.general.siteName },
+      { key: "registration_open", value: SETTINGS_DEFAULTS.accounts.registrationOpen },
+      ...settingsGroups.map((group) => ({ key: group, value: SETTINGS_DEFAULTS[group] })),
     ]).onDuplicateKeyUpdate({ set: { key: sql`${settings.key}` } });
 
     const existingSample = await db.select({ id: packages.id }).from(packages)

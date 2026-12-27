@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { AuthForm } from "@/components/auth-form";
 import { pageMetadata } from "@/lib/seo";
-import { getCurrentUser } from "@/server/auth/session";
+import { getCurrentUser, homePathForRole } from "@/server/auth/session";
 import { isRegistrationOpen } from "@/server/auth/service";
 
 export const metadata = pageMetadata({
@@ -13,7 +13,7 @@ export const metadata = pageMetadata({
 
 export default async function RegisterPage() {
   const user = await getCurrentUser();
-  if (user) redirect(user.role === "admin" ? "/admin" : "/dashboard");
+  if (user) redirect(homePathForRole(user.role));
   const open = await isRegistrationOpen();
   return (
     <div className="mx-auto w-full max-w-md px-4 py-10 sm:px-6">
@@ -22,7 +22,7 @@ export default async function RegisterPage() {
           <h1 className="text-3xl font-bold">Buat akun belajar</h1>
           <p className="text-muted-foreground" role={open ? undefined : "status"}>
             {open
-              ? "Daftar dengan email dan kata sandi yang kuat."
+              ? "Daftar dengan email dan kata sandi yang kuat. Akun baru adalah anggota (bukan admin)."
               : "Pendaftaran sedang ditutup. Silakan kembali nanti atau hubungi administrator."}
           </p>
         </div>

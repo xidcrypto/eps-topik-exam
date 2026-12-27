@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { buttonClassName } from "@/components/ui/button";
 import { pageMetadata } from "@/lib/seo";
-import { getCurrentUser } from "@/server/auth/session";
+import { getCurrentUser, homePathForRole } from "@/server/auth/session";
+import { getAppSettings } from "@/server/services/settings";
 
 export const metadata = pageMetadata({
   title: "Beranda",
@@ -25,72 +26,88 @@ const features = [
 ];
 
 export default async function HomePage() {
-  const user = await getCurrentUser();
+  const [user, settings] = await Promise.all([getCurrentUser(), getAppSettings()]);
+  const { appearance, exam, content } = settings;
+
   return (
     <div className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-6 sm:py-16">
       <section className="grid items-center gap-10 lg:grid-cols-[1.2fr_0.8fr]">
         <div className="animate-fade-up space-y-6">
-          <p className="text-sm font-semibold uppercase tracking-[0.2em] text-primary">Persiapan bahasa Korea</p>
+          <p className="text-sm font-semibold uppercase tracking-[0.2em] text-primary">{appearance.landingEyebrow}</p>
           <h1 className="max-w-3xl text-4xl font-bold leading-tight tracking-tight sm:text-5xl">
-            Langkah awal menuju kesiapan <span className="text-primary">EPS-TOPIK</span>.
+            {appearance.landingTitle}
           </h1>
-          <p className="max-w-2xl text-lg leading-relaxed text-muted-foreground">
-            Ruang belajar mandiri untuk calon pekerja Indonesia. Latih kemampuan membaca (읽기) dan mendengarkan (듣기) bahasa Korea dengan terarah.
+          <p className="max-w-2xl text-lg leading-relaxed text-muted-foreground whitespace-pre-wrap">
+            {appearance.landingSubtitle}
           </p>
           <div className="flex flex-wrap gap-3">
             {user ? (
-              <Link
-                href={user.role === "admin" ? "/admin" : "/dashboard"}
-                className={buttonClassName({ size: "lg" })}
-              >
+              <Link href={homePathForRole(user.role)} className={buttonClassName({ size: "lg" })}>
                 Buka dasbor
               </Link>
             ) : (
               <>
-                <Link href="/register" className={buttonClassName({ size: "lg" })}>Daftar gratis</Link>
-                <Link href="/login" className={buttonClassName({ variant: "outline", size: "lg" })}>Masuk</Link>
+                <Link href="/register" className={buttonClassName({ size: "lg" })}>
+                  Daftar gratis
+                </Link>
+                <Link href="/login" className={buttonClassName({ variant: "outline", size: "lg" })}>
+                  Masuk
+                </Link>
               </>
             )}
           </div>
-          <p className="text-sm text-muted-foreground">
-            Bukan situs resmi HRD Korea. Hasil seleksi kerja tetap bergantung pada peringkat dan kuota.
-          </p>
+          <p className="text-sm text-muted-foreground">{settings.general.disclaimer}</p>
         </div>
 
-        <div className="surface-card animate-fade-up p-6 sm:p-8" style={{ animationDelay: "80ms" }}>
-          <h2 className="text-xl font-semibold">Format ujian yang dilatih</h2>
-          <dl className="mt-5 space-y-4 text-sm">
-            <div className="flex items-center justify-between gap-3 border-b border-border pb-3">
-              <dt>Membaca</dt>
-              <dd className="font-semibold">20 soal · 25 menit</dd>
-            </div>
-            <div className="flex items-center justify-between gap-3 border-b border-border pb-3">
-              <dt>Mendengar</dt>
-              <dd className="font-semibold">20 soal · 25 menit</dd>
-            </div>
-            <div className="flex items-center justify-between gap-3">
-              <dt>Nilai</dt>
-              <dd className="font-semibold">2,5 poin / soal</dd>
-            </div>
-          </dl>
-          <p className="mt-5 text-sm text-muted-foreground">
-            Durasi dan nilai lulus dapat dikonfigurasi per paket oleh administrator.
-          </p>
-        </div>
+        {appearance.showExamFormat ? (
+          <div className="surface-card animate-fade-up p-6 sm:p-8" style={{ animationDelay: "80ms" }}>
+            <h2 className="text-xl font-semibold">Format ujian yang dilatih</h2>
+            <dl className="mt-5 space-y-4 text-sm">
+              <div className="flex items-center justify-between gap-3 border-b border-border pb-3">
+                <dt>Membaca</dt>
+                <dd className="font-semibold">
+                  {exam.defaultReadingQuestions} soal · {exam.defaultReadingMinutes} menit
+                </dd>
+              </div>
+              <div className="flex items-center justify-between gap-3 border-b border-border pb-3">
+                <dt>Mendengar</dt>
+                <dd className="font-semibold">
+                  {exam.defaultListeningQuestions} soal · {exam.defaultListeningMinutes} menit
+                </dd>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <dt>Nilai</dt>
+                <dd className="font-semibold">{exam.pointsPerQuestion} poin / soal</dd>
+              </div>
+            </dl>
+            <p className="mt-5 text-sm text-muted-foreground">
+              Durasi dan nilai lulus dapat dikonfigurasi di pengaturan admin dan per paket.
+            </p>
+          </div>
+        ) : null}
       </section>
 
-      <section className="mt-14 grid gap-4 md:grid-cols-3">
-        {features.map((feature, index) => (
-          <article
-            key={feature.title}
-            className="surface-card animate-fade-up p-6"
-            style={{ animationDelay: `${120 + index * 60}ms` }}
-          >
-            <h2 className="text-lg font-semibold">{feature.title}</h2>
-            <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{feature.body}</p>
-          </article>
-        ))}
-      </section>
+      {content.announcementsMarkdown ? (
+        <section className="surface-card mt-10 space-y-2 p-6">
+          <h2 className="text-xl font-semibold">Pengumuman</h2>
+          <p className="whitespace-pre-wrap text-sm text-muted-foreground">{content.announcementsMarkdown}</p>
+        </section>
+      ) : null}
+
+      {appearance.showFeatures ? (
+        <section className="mt-14 grid gap-4 sm:grid-cols-3">
+          {features.map((feature, index) => (
+            <article
+              key={feature.title}
+              className="surface-card animate-fade-up p-5"
+              style={{ animationDelay: `${120 + index * 40}ms` }}
+            >
+              <h2 className="text-lg font-semibold">{feature.title}</h2>
+              <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{feature.body}</p>
+            </article>
+          ))}
+        </section>
+      ) : null}
     </div>
   );
 }

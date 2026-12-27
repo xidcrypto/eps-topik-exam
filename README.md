@@ -40,7 +40,7 @@ pnpm dev
 
 Open <http://localhost:3000>. Development and production commands bind to localhost by default. The database is also bound to localhost and persists in the `mysql_data` Docker volume. `docker compose stop` stops it without deleting data. Changing environment passwords does not change existing database accounts in an initialized volume.
 
-`db:seed` inserts missing initial settings without overwriting existing values, seeds one full **sample** package (20 reading + 20 listening, draft overall because listening audio is placeholder), and a **published reading-only simulation package** so students can start timed exams. Listening items stay draft until real audio is uploaded. It does not create an administrator. Registration starts closed until you run `pnpm registration:open`.
+`db:seed` inserts missing initial settings without overwriting existing values, seeds one full **sample** package (20 reading + 20 listening, draft overall because listening audio is placeholder), and a **published reading-only simulation package** so members can start timed exams. Listening items stay draft until real audio is uploaded. It does not create an administrator. Registration starts closed until you run `pnpm registration:open`. Site settings are editable later at `/admin/settings` without redeploy.
 
 ## Create an administrator
 
@@ -56,7 +56,7 @@ Or pipe the password so it never appears in shell history:
 printf '%s' 'choose-a-long-passphrase' | pnpm admin:create --email admin@example.com --name "Admin Site"
 ```
 
-Passwords must be 12–128 characters. The script refuses to overwrite an existing email and never prints the password. Sign in at `/login`. Students never receive the admin role through public registration.
+Passwords must be 12–128 characters. The script refuses to overwrite an existing email and never prints the password. Sign in at `/login` (one login for admin and member). Public registration creates **members** only; members opening `/admin` receive HTTP 403.
 
 ## Registration control
 
@@ -158,7 +158,7 @@ Package section order, durations, points per question, and passing score live in
 
 ## Tests
 
-Unit tests use the main app environment only through mocked boundaries. Integration and Playwright tests use a separate MySQL database so they never modify real student accounts.
+Unit tests use the main app environment only through mocked boundaries. Integration and Playwright tests use a separate MySQL database so they never modify real member accounts.
 
 ```bash
 # Once per machine/database volume:

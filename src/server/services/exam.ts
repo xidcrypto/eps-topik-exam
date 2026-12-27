@@ -1,11 +1,10 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { and, asc, count, desc, eq, inArray, isNotNull, ne, sql } from "drizzle-orm";
-import { DEFAULT_PACKAGE_CONFIG, type PackageConfig } from "@/lib/package-config";
+import { packageConfigFromExamSettings, type PackageConfig } from "@/lib/package-config";
 import type { AttemptHistoryItem, StudentAttemptView } from "@/lib/exam-types";
 import {
   ANSWER_DEADLINE_TOLERANCE_MS,
-  MAX_AUDIO_PLAYS_PER_QUESTION,
   addMinutes,
   computeCategoryStats,
   isSectionExpired,
@@ -16,6 +15,7 @@ import {
   toRevealedQuestions,
   type CategoryStat,
 } from "@/lib/scoring";
+import { getSettingsGroup } from "@/server/services/settings";
 import { db } from "@/server/db";
 import {
   attemptAnswers,
@@ -331,9 +331,34 @@ export async function startAttempt(input: {
   if (!loaded) return { ok: false, message: "Paket tidak ditemukan atau belum diterbitkan." };
 
   const { pack, snapshot } = loaded;
-  const config = pack.config;
+  const examSettings = await getSettingsGroup("exam");
+  // Freeze exam limits into the attempt config so later settings edits cannot change mid-attempt behaviour.
+  const config: PackageConfig = {
+    ...pack.config,
+    maxAudioPlays: pack.config.maxAudioPlays ?? examSettings.maxAudioPlays,
+    shuffleQuestions: pack.config.shuffleQuestions ?? examSettings.shuffleQuestions,
+    shuffleOptions: pack.config.shuffleOptions ?? examSettings.shuffleOptions,
+    explainWhen: pack.config.explainWhen ?? examSettings.explanationMode,
+  };
   const invalid = validateSnapshotForConfig(snapshot, config);
   if (invalid) return { ok: false, message: invalid };
+
+  if (examSettings.maxAttemptsPerPackage > 0) {
+    const [countRow] = await db
+      .select({ total: count() })
+      .from(attempts)
+      .where(
+        and(
+          eq(attempts.userId, input.userId),
+          eq(attempts.packageId, input.packageId),
+          eq(attempts.mode, mode),
+          ne(attempts.status, "in_progress"),
+        ),
+      );
+    if ((countRow?.total ?? 0) >= examSettings.maxAttemptsPerPackage) {
+      return { ok: false, message: "Batas percobaan untuk paket ini sudah tercapai." };
+    }
+  }
 
   const now = new Date();
   const firstSection = config.sectionOrder[0];
@@ -420,8 +445,9 @@ export async function startCategoryPractice(input: {
   const invalid = validateSnapshotQuestions(snapshot);
   if (invalid) return { ok: false, message: invalid };
 
+  const examSettings = await getSettingsGroup("exam");
   const config: PackageConfig = {
-    ...DEFAULT_PACKAGE_CONFIG,
+    ...packageConfigFromExamSettings(examSettings),
     sectionOrder: [category.section],
   };
   const now = new Date();
@@ -542,7 +568,7 @@ export async function getAttemptForStudent(
       categoryStats,
       startedAt: synced.startedAt.toISOString(),
       submittedAt: synced.submittedAt?.toISOString() ?? null,
-      maxAudioPlays: MAX_AUDIO_PLAYS_PER_QUESTION,
+      maxAudioPlays: synced.config.maxAudioPlays ?? 3,
     },
   };
 }
@@ -679,9 +705,10 @@ export async function recordAudioPlay(input: {
     .from(attemptAnswers)
     .where(and(eq(attemptAnswers.attemptId, attempt.id), eq(attemptAnswers.questionId, input.questionId)));
 
+  const maxPlays = attempt.config.maxAudioPlays ?? 3;
   const currentPlays = existing?.audioPlays ?? 0;
-  if (currentPlays >= MAX_AUDIO_PLAYS_PER_QUESTION) {
-    return { ok: false, message: `Pemutaran audio maksimal ${MAX_AUDIO_PLAYS_PER_QUESTION} kali.` };
+  if (currentPlays >= maxPlays) {
+    return { ok: false, message: `Pemutaran audio maksimal ${maxPlays} kali.` };
   }
 
   const next = currentPlays + 1;
@@ -702,7 +729,7 @@ export async function recordAudioPlay(input: {
     });
   }
 
-  return { ok: true, audioPlays: next, max: MAX_AUDIO_PLAYS_PER_QUESTION };
+  return { ok: true, audioPlays: next, max: maxPlays };
 }
 
 export async function completeCurrentSection(input: {

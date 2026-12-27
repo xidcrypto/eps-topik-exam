@@ -29,12 +29,12 @@ afterAll(async () => {
 });
 
 describe("authentication with MySQL", () => {
-  it("registers only students, stores Argon2id and a hashed session, and handles duplicate email", async () => {
+  it("registers only members, stores Argon2id and a hashed session, and handles duplicate email", async () => {
     const result = await registerAccount({ name: "Siswa 테스트", email: email.toUpperCase(), password, role: "admin" });
     expect(result.ok).toBe(true);
     if (!result.ok) throw new Error("Registration failed");
     const user = await findSessionUser(result.token);
-    expect(user).toMatchObject({ email, role: "student", name: "Siswa 테스트" });
+    expect(user).toMatchObject({ email, role: "member", name: "Siswa 테스트" });
     expect(user).not.toHaveProperty("passwordHash");
     const [stored] = await db.select().from(users).where(eq(users.email, email));
     expect(stored.passwordHash).toMatch(/^\$argon2id\$/);
@@ -66,7 +66,7 @@ describe("authentication with MySQL", () => {
     expect(await findSessionUser(result.token)).toMatchObject({ role: "admin" });
     await db.update(users).set({ active: false }).where(eq(users.email, email));
     expect(await findSessionUser(result.token)).toBeNull();
-    await db.update(users).set({ active: true, role: "student" }).where(eq(users.email, email));
+    await db.update(users).set({ active: true, role: "member" }).where(eq(users.email, email));
     await db.update(sessions).set({ expiresAt: new Date(Date.now() - 1000) }).where(eq(sessions.tokenHash, hashToken(result.token)));
     expect(await findSessionUser(result.token)).toBeNull();
     expect(await findSessionUser("f".repeat(64))).toBeNull();

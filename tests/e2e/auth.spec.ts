@@ -9,7 +9,7 @@ import { hashToken } from "../../src/server/auth/tokens";
 
 const pool = createDatabasePool(process.env.DATABASE_URL!);
 const db = drizzle(pool);
-const studentEmail = `e2e-student-${randomUUID()}@example.invalid`;
+const memberEmail = `e2e-member-${randomUUID()}@example.invalid`;
 const adminEmail = `e2e-admin-${randomUUID()}@example.invalid`;
 const password = `Test-only-${randomUUID()}`;
 let previousSetting: unknown;
@@ -19,23 +19,31 @@ test.beforeAll(async () => {
   previousSetting = setting?.value ?? false;
   await db.insert(settings).values({ key: "registration_open", value: true }).onDuplicateKeyUpdate({ set: { value: true } });
   const now = new Date();
-  await db.insert(users).values({ id: randomUUID(), email: adminEmail, name: "Admin Pengujian", passwordHash: await hashPassword(password), role: "admin", createdAt: now, updatedAt: now });
+  await db.insert(users).values({
+    id: randomUUID(),
+    email: adminEmail,
+    name: "Admin Pengujian",
+    passwordHash: await hashPassword(password),
+    role: "admin",
+    createdAt: now,
+    updatedAt: now,
+  });
 });
 
 test.afterAll(async () => {
-  await db.delete(users).where(inArray(users.email, [studentEmail, adminEmail]));
+  await db.delete(users).where(inArray(users.email, [memberEmail, adminEmail]));
   await db.update(settings).set({ value: previousSetting }).where(eq(settings.key, "registration_open"));
-  const keys = ["auth:global", ...[studentEmail, adminEmail].flatMap((email) => [`login:${email}`, `register:${email}`])];
+  const keys = ["auth:global", ...[memberEmail, adminEmail].flatMap((email) => [`login:${email}`, `register:${email}`])];
   await db.delete(authRateLimits).where(inArray(authRateLimits.key, keys.map(hashToken)));
   await pool.end();
 });
 
-test("mobile register, session persistence, student guard, logout/replay, and login", async ({ page, context }) => {
+test("mobile register, session persistence, member 403 on admin, logout/replay, and login", async ({ page, context }) => {
   await page.goto("/admin");
   await expect(page).toHaveURL(/\/login$/);
   await page.goto("/register");
   await page.getByLabel("Nama lengkap").fill("Siswa Pengujian");
-  await page.getByLabel("Email", { exact: true }).fill(studentEmail);
+  await page.getByLabel("Email", { exact: true }).fill(memberEmail);
   await page.getByLabel("Kata sandi", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Buat akun", exact: true }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
@@ -48,18 +56,20 @@ test("mobile register, session persistence, student guard, logout/replay, and lo
   await page.reload();
   await expect(page).toHaveURL(/\/dashboard$/);
   await page.goto("/admin");
-  await expect(page).toHaveURL(/\/dashboard$/);
+  // Members receive HTTP 403, not a soft redirect.
+  await expect(page.getByRole("heading", { name: "Akses ditolak" })).toBeVisible();
+  await page.goto("/dashboard");
   await page.getByRole("button", { name: "Keluar", exact: true }).click();
   await expect(page).toHaveURL(/\/login$/);
   expect((await context.cookies()).some((item) => item.name === "eps_session")).toBe(false);
   await context.addCookies([cookie]);
   await page.goto("/dashboard");
   await expect(page).toHaveURL(/\/login$/);
-  await page.getByLabel("Email", { exact: true }).fill(studentEmail);
+  await page.getByLabel("Email", { exact: true }).fill(memberEmail);
   await page.getByLabel("Kata sandi", { exact: true }).fill("wrong passphrase");
   await page.getByRole("button", { name: "Masuk", exact: true }).click();
   await expect(page.getByRole("form", { name: "Masuk", exact: true }).getByRole("alert")).toContainText("Email atau kata sandi salah");
-  await page.getByLabel("Email", { exact: true }).fill(studentEmail);
+  await page.getByLabel("Email", { exact: true }).fill(memberEmail);
   await page.getByLabel("Kata sandi", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Masuk", exact: true }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
@@ -77,9 +87,10 @@ test("admin access is rechecked after role changes and deactivation", async ({ p
   await page.getByRole("button", { name: "Masuk", exact: true }).click();
   await expect(page).toHaveURL(/\/admin$/);
   await expect(page.getByRole("heading", { name: "Kelola konten latihan" })).toBeVisible();
-  await db.update(users).set({ role: "student" }).where(eq(users.email, adminEmail));
+  await db.update(users).set({ role: "member" }).where(eq(users.email, adminEmail));
   await page.reload();
-  await expect(page).toHaveURL(/\/dashboard$/);
+  // Demoted admin is forbidden from /admin (403 page).
+  await expect(page.getByRole("heading", { name: "Akses ditolak" })).toBeVisible();
   await db.update(users).set({ active: false }).where(eq(users.email, adminEmail));
   await page.reload();
   await expect(page).toHaveURL(/\/login$/);
@@ -87,13 +98,15 @@ test("admin access is rechecked after role changes and deactivation", async ({ p
 
 test("registration closure is visible and login rate limits are enforced", async ({ page }) => {
   await db.update(settings).set({ value: false }).where(eq(settings.key, "registration_open"));
+  // Brief pause so process settings cache (1s TTL) cannot serve a stale open flag.
+  await page.waitForTimeout(1100);
   await page.goto("/register");
   await expect(page.getByText("Pendaftaran sedang ditutup")).toBeVisible();
   await expect(page.getByRole("button", { name: "Buat akun", exact: true })).toHaveCount(0);
-  await db.insert(authRateLimits).values({ key: hashToken(`login:${studentEmail}`), count: 10, expiresAt: new Date(Date.now() + 60_000) })
+  await db.insert(authRateLimits).values({ key: hashToken(`login:${memberEmail}`), count: 10, expiresAt: new Date(Date.now() + 60_000) })
     .onDuplicateKeyUpdate({ set: { count: 10 } });
   await page.goto("/login");
-  await page.getByLabel("Email", { exact: true }).fill(studentEmail);
+  await page.getByLabel("Email", { exact: true }).fill(memberEmail);
   await page.getByLabel("Kata sandi", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Masuk", exact: true }).click();
   await expect(page.getByRole("form", { name: "Masuk", exact: true }).getByRole("alert")).toContainText("Terlalu banyak percobaan");

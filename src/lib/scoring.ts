@@ -3,7 +3,7 @@ import type { PackageConfig } from "@/lib/package-config";
 /** Max lag (ms) allowed past a section deadline when accepting an answer write. */
 export const ANSWER_DEADLINE_TOLERANCE_MS = 5_000;
 
-/** Max listening plays recorded per question on the server. */
+/** Fallback max listening plays when settings are unavailable (tests / static). Prefer exam settings. */
 export const MAX_AUDIO_PLAYS_PER_QUESTION = 3;
 
 export type ScoreableOption = {

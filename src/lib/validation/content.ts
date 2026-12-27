@@ -20,6 +20,10 @@ export const packageConfigSchema = z.object({
   }),
   pointsPerQuestion: z.number().min(0.5).max(10),
   passingScore: z.number().min(0).max(200),
+  maxAudioPlays: z.number().int().min(1).max(20).optional(),
+  shuffleQuestions: z.boolean().optional(),
+  shuffleOptions: z.boolean().optional(),
+  explainWhen: z.enum(["practice_locked", "after_submit", "never"]).optional(),
 }).default(DEFAULT_PACKAGE_CONFIG);
 
 export const packageSchema = z.object({

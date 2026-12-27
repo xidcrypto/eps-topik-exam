@@ -1,6 +1,6 @@
 import "server-only";
 import { cookies } from "next/headers";
-import { redirect } from "next/navigation";
+import { forbidden, redirect } from "next/navigation";
 import { env } from "@/lib/env";
 import { findSessionUser, revokeSession } from "./service";
 import { SESSION_COOKIE, sessionCookieOptions } from "./tokens";
@@ -15,18 +15,28 @@ export async function requireUser() {
   return user;
 }
 
+/** Require an administrator. Members receive HTTP 403. */
 export async function requireAdmin() {
-  const user = await requireUser();
-  if (user.role !== "admin") redirect("/dashboard");
+  const user = await getCurrentUser();
+  if (!user) redirect("/login");
+  if (user.role !== "admin") forbidden();
   return user;
 }
 
 export async function setSessionCookie(token: string, expiresAt: Date) {
-  (await cookies()).set(SESSION_COOKIE, token, sessionCookieOptions(env.NODE_ENV === "production" || env.APP_URL.startsWith("https:"), expiresAt));
+  (await cookies()).set(
+    SESSION_COOKIE,
+    token,
+    sessionCookieOptions(env.NODE_ENV === "production" || env.APP_URL.startsWith("https:"), expiresAt),
+  );
 }
 
 export async function endCurrentSession() {
   const jar = await cookies();
   await revokeSession(jar.get(SESSION_COOKIE)?.value);
   jar.delete(SESSION_COOKIE);
+}
+
+export function homePathForRole(role: "admin" | "member") {
+  return role === "admin" ? "/admin" : "/dashboard";
 }

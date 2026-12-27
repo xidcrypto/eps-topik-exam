@@ -1,65 +1,71 @@
 import type { Metadata } from "next";
 import { env } from "@/lib/env";
-
-const siteName = "Latihan EPS-TOPIK";
-const defaultDescription =
-  "Platform latihan mandiri EPS-TOPIK untuk calon pekerja Indonesia. Latih membaca dan mendengarkan bahasa Korea sebelum ujian resmi.";
+import { SETTINGS_DEFAULTS, type AppSettings } from "@/lib/settings/schema";
 
 export function absoluteUrl(path = "/") {
   return new URL(path, env.APP_URL).toString();
 }
 
-export const rootMetadata: Metadata = {
-  metadataBase: new URL(env.APP_URL),
-  title: {
-    default: siteName,
-    template: `%s | ${siteName}`,
-  },
-  description: defaultDescription,
-  applicationName: siteName,
-  keywords: [
-    "EPS-TOPIK",
-    "latihan EPS-TOPIK",
-    "bahasa Korea",
-    "calon pekerja Indonesia",
-    "CBT Korea",
-    "듣기",
-    "읽기",
-  ],
-  authors: [{ name: siteName }],
-  creator: siteName,
-  robots: {
-    index: true,
-    follow: true,
-    googleBot: { index: true, follow: true },
-  },
-  alternates: {
-    canonical: "/",
-    languages: { "id-ID": "/" },
-  },
-  openGraph: {
-    type: "website",
-    locale: "id_ID",
-    url: absoluteUrl("/"),
-    siteName,
-    title: siteName,
-    description: defaultDescription,
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: siteName,
-    description: defaultDescription,
-  },
-  category: "education",
-};
+export function buildRootMetadata(settings?: Pick<AppSettings, "seo" | "general">): Metadata {
+  const seo = settings?.seo ?? SETTINGS_DEFAULTS.seo;
+  const general = settings?.general ?? SETTINGS_DEFAULTS.general;
+  const siteName = general.siteName || seo.title;
+  const description = seo.description;
+  return {
+    metadataBase: new URL(env.APP_URL),
+    title: {
+      default: seo.title || siteName,
+      template: `%s | ${siteName}`,
+    },
+    description,
+    applicationName: siteName,
+    keywords: [
+      "EPS-TOPIK",
+      "latihan EPS-TOPIK",
+      "bahasa Korea",
+      "calon pekerja Indonesia",
+      "CBT Korea",
+      "듣기",
+      "읽기",
+    ],
+    authors: [{ name: siteName }],
+    creator: siteName,
+    robots: seo.indexingEnabled
+      ? { index: true, follow: true, googleBot: { index: true, follow: true } }
+      : { index: false, follow: false, googleBot: { index: false, follow: false } },
+    alternates: {
+      canonical: "/",
+      languages: { "id-ID": "/" },
+    },
+    openGraph: {
+      type: "website",
+      locale: "id_ID",
+      url: absoluteUrl("/"),
+      siteName,
+      title: seo.title || siteName,
+      description,
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: seo.title || siteName,
+      description,
+    },
+    category: "education",
+  };
+}
+
+/** Static fallback used when generateMetadata is not available. */
+export const rootMetadata: Metadata = buildRootMetadata();
 
 export function pageMetadata(input: {
   title: string;
   description?: string;
   path?: string;
   index?: boolean;
+  siteName?: string;
 }): Metadata {
-  const description = input.description ?? defaultDescription;
+  const siteName = input.siteName ?? SETTINGS_DEFAULTS.general.siteName;
+  const description = input.description ?? SETTINGS_DEFAULTS.seo.description;
   const path = input.path ?? "/";
   return {
     title: input.title,
@@ -82,18 +88,13 @@ export function pageMetadata(input: {
   };
 }
 
-export function websiteJsonLd() {
+export function websiteJsonLd(siteName = SETTINGS_DEFAULTS.general.siteName, description = SETTINGS_DEFAULTS.seo.description) {
   return {
     "@context": "https://schema.org",
     "@type": "WebSite",
     name: siteName,
+    description,
     url: absoluteUrl("/"),
-    description: defaultDescription,
     inLanguage: "id-ID",
-    potentialAction: {
-      "@type": "SearchAction",
-      target: absoluteUrl("/login"),
-      "query-input": "required name=search_term_string",
-    },
   };
 }

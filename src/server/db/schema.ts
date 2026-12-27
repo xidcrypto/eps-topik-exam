@@ -24,7 +24,7 @@ export const users = mysqlTable("users", {
   email: varchar("email", { length: 254 }).notNull().unique(),
   passwordHash: varchar("password_hash", { length: 255 }).notNull(),
   name: varchar("name", { length: 150 }).notNull(),
-  role: mysqlEnum("role", ["student", "admin"]).notNull().default("student"),
+  role: mysqlEnum("role", ["member", "admin"]).notNull().default("member"),
   active: boolean("active").notNull().default(true),
   createdAt: datetime("created_at", { mode: "date", fsp: 3 }).notNull(),
   updatedAt: datetime("updated_at", { mode: "date", fsp: 3 }).notNull(),
