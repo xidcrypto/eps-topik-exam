@@ -291,6 +291,46 @@ Keep Server Components and the App Router. Do not break exam lock, answer-key se
 - Review every screen at **375 px** and **1440 px** in light and dark themes; fix overflow and contrast.
 - End of phase: `pnpm lint`, `typecheck`, `test`, `test:integration`, `test:e2e`, `build` — record real results in `PROGRESS.md`.
 
+## 10E. Compact member screens (MANDATORY — landing, exam, practice, results)
+Mobile first at 375–430 px, then desktop. Light theme first. UI text in Indonesian. Keep the teal brand color (or the admin primary color), Plus Jakarta Sans, and Noto Sans KR. Clean off-white background, white cards, radius 12–16 px, 4/8 px spacing. Do not change exam lock, the server timer, security rules, or admin-editable settings.
+
+### A. Header (all non-exam pages)
+- One row, 56–64 px: logo + short name, menu button. Never wrap. Respect safe areas.
+- Menu opens as a sheet: Dasbor, Latihan, Riwayat, theme toggle, Keluar. Guests see Masuk and Daftar.
+- No duplicate top menu when bottom navigation is shown.
+
+### B. Landing page
+- Hero: headline 34–40 px, subtitle max 3 lines, full-width primary button, secondary below. Headline and button visible without scrolling.
+- Guests: "Mulai latihan gratis". Members: "Lanjutkan belajar" with latest progress.
+- Product preview built in HTML/CSS: exam card with timer, Korean question, 4 options.
+- No faded grid and no blurry blobs; one subtle accent only.
+- Sections: facts from the database, features, 3 steps, format 읽기 and 듣기, exam packages, FAQ, final CTA, footer with privacy, terms, and the "not an official HRD Korea site" disclaimer.
+- No fake testimonials, user counts, or pass rates.
+
+### C. Exam and practice screen
+- Compact sticky header (max 64 px): "1/20", timer, menu button; thin progress bar below.
+- Font size as A− / A+ inside the menu. Save status as a small icon with "Tersimpan". Do not show "Siap", "100", or "timer di server".
+- No "Pertanyaan" heading and no nested cards.
+- Passage in a tinted box, then the question, then 4 options about 56 px high, numbered ①②③④, with a clear selected state.
+- Sticky bottom bar: Sebelumnya, Daftar soal, Berikutnya (Kumpulkan on the last question).
+- "Daftar soal" opens a bottom sheet with the number grid: answered, unsure, empty.
+- Flag is a small icon button. Timer turns amber under 5 minutes and red under 1 minute.
+- Listening questions have a clear audio player with remaining plays.
+- A typical short question with 4 options fits on an iPhone without scrolling.
+- Submit stays available from the menu so an attempt can still be finished before the last question. Exam lock is unchanged: no exit except submit.
+
+### D. Result screen
+- Score ring, pass status, correct/wrong/empty counts, and time used are visible without scrolling.
+- Passing-score disclaimer is a small note below, not a banner.
+- Buttons: Lihat pembahasan (primary), Ulangi, Ke dasbor.
+- Review list with filters (salah, kosong, ragu) and weakest categories.
+- Encouraging message for low scores. Confetti only when passing.
+
+### E. Checks
+- Subtle animation. Respect reduced motion. WCAG AA contrast.
+- Screenshot every screen at 375, 430, and 1440 px, inspect them, and fix wrapping and overflow.
+- End the phase with lint, typecheck, test, and build. Record the real results.
+
 ## 11. Commands
 Create these scripts in `package.json`:
 ```
@@ -323,6 +363,7 @@ Each phase ends only when its checks pass.
 | 11 | Quality (section 10C): Playwright lock/resume, 375/1440 theme review, full check suite | Lighthouse/mobile and checks green |
 | 12 | Light theme, SPA, overlays, motion (section 10D) | Theme does not follow the system; navigation feels instant; overlays and motion respect exam lock |
 | 13 | Admin SaaS (section 7C): layout, overview, data tables, management, security | Professional `/admin` on real data; exports and last-admin checks tested |
+| 14 | Compact member screens (section 10E): header, landing, exam/practice, results | Mobile-first screens; no wrap; checks recorded |
 
 ## 13. Checkpoint Rules (MANDATORY)
 The session can end at any moment (token or context limit), so never wait until the end of a phase to save.
@@ -381,6 +422,7 @@ Next step: <exact action, file path, command>
 - Overlays trap focus and close on back first; exam choice dialogs cannot be dismissed by Esc or the backdrop.
 - Motion is transform/opacity only, skipped under reduced motion, and absent as decoration on the exam screen.
 - Admin dashboard matches section 7C: grouped shell, overview from aggregated queries, reusable filtered tables with CSV/XLSX/PDF export, soft delete with restore, and last-admin protection. UI text is Indonesian.
+- Landing, exam, practice, and result screens match section 10E: one-row header, hero visible without scrolling, compact CBT chrome, and a result summary that fits on a phone.
 
 <!-- BEGIN:nextjs-agent-rules -->
 

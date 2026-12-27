@@ -1,7 +1,7 @@
 # Progress
-Last updated: 2026-12-27 17:10 UTC
-Current phase: 13 — Admin SaaS
-Next step: Admin overlay fix is live. Phases 11.2 and 11.3 remain open.
+Last updated: 2026-12-27 18:00 UTC
+Current phase: 14 — Compact member screens
+Next step: Implement the one-row header and menu sheet (section 10E.A).
 
 ## Phases
 - [x] 1 Setup
@@ -17,6 +17,7 @@ Next step: Admin overlay fix is live. Phases 11.2 and 11.3 remain open.
 - [ ] 11 Quality
 - [x] 12 Light theme, SPA, overlays, motion
 - [x] 13 Admin SaaS
+- [ ] 14 Compact member screens
 
 ## Current phase tasks
 ### Phase 9 — Premium UI/UX
@@ -56,6 +57,14 @@ Next step: Admin overlay fix is live. Phases 11.2 and 11.3 remain open.
 - [x] 13.9 Security: last admin, typed bulk delete, audit before/after, soft delete restore
 - [x] 13.10 Tests plus lint, typecheck, test, and build; record real results
 
+### Phase 14 — Compact member screens (section 10E)
+- [x] 14.1 Document requirements in AGENTS.md and PROGRESS.md
+- [ ] 14.2 Header: one row, menu sheet, no duplicate top menu
+- [ ] 14.3 Landing: hero, preview, facts, 3 steps, no blobs
+- [ ] 14.4 Exam and practice screen: compact chrome, options, bottom bar
+- [ ] 14.5 Result screen: ring, counts, review filters
+- [ ] 14.6 Screenshots at 375/430/1440, fix overflow, lint/typecheck/test/build
+
 ## Decisions
 - Phases 9→10→11 sequential; commit after each numbered task. Phase 12 was requested before 11.2/11.3 and is implemented now; 11.2/11.3 stay open.
 - Design tokens stay CSS variables; primary still comes from admin appearance settings.
@@ -78,6 +87,7 @@ Next step: Admin overlay fix is live. Phases 11.2 and 11.3 remain open.
 - Audit writes and activity reads redact secret-key values and any `$argon2` string to `[redacted]`. Settings changes are logged as `before`/`after` through the same helper. Another admin can be deactivated only when at least one other active admin remains; self-deactivation stays blocked.
 - Media and categories stay under Konten so those tools are not hidden. The public site header and footer are hidden on `/admin`.
 - Admin and exam routes do not use a view transition. A stuck `::view-transition` snapshot covers the real page. Reduced motion uses `animation: none` instead of `0s`, which never finishes the snapshot.
+- Phase 14 keeps exam lock, the server timer, and settings. The public header is logo + short name + menu only, so it cannot wrap beside the member bottom nav. Early submit stays in the exam menu; the bottom bar shows Kumpulkan only on the last question.
 
 ## Known issues
 - Fullscreen API unsupported on some mobile browsers — full-viewport fixed layout is the fallback.
