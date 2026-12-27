@@ -8,6 +8,10 @@ import { buttonClassName } from "@/components/ui/button";
 
 const links = [
   { href: "/admin", label: "Ringkasan", exact: true },
+  { href: "/admin/recap", label: "Rekap" },
+  { href: "/admin/results", label: "Hasil ujian" },
+  { href: "/admin/members", label: "Anggota" },
+  { href: "/admin/analysis", label: "Analisis soal" },
   { href: "/admin/questions", label: "Soal" },
   { href: "/admin/packages", label: "Paket" },
   { href: "/admin/categories", label: "Kategori" },

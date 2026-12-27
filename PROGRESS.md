@@ -1,7 +1,7 @@
 # Progress
-Last updated: 2026-12-27 14:00 UTC
-Current phase: 7 — Visitors and system (settings slice done); ready for Phase 6 reporting
-Next step: Start Phase 6 admin reporting (overview, recap, exam results, members, analysis, export).
+Last updated: 2026-12-27 14:10 UTC
+Current phase: 6 — Admin reporting (complete)
+Next step: Phase 7 remainder — visitors tracking UI + activity log browser.
 
 ## Phases
 - [x] 1 Setup
@@ -9,38 +9,30 @@ Next step: Start Phase 6 admin reporting (overview, recap, exam results, members
 - [x] 3 Admin content
 - [x] 4 Exam engine
 - [x] 5 Results and practice
-- [ ] 6 Admin reporting
+- [x] 6 Admin reporting
 - [ ] 7 Visitors and system
 - [ ] 8 Hardening and deploy
 
 ## Current phase tasks
-### Phase 2 extras (finished phase — done now)
-- [x] Single login docs already match `/login`; ensure no admin-only login route.
-- [x] Rename role `student` → `member` (schema + migration + all code/tests/UI).
-- [x] Member hitting `/admin` gets 403; login redirects by DB role; generic login error; rate limit.
-- [x] Tests for role redirects and blocked member access.
+### Phase 6
+- [x] Timezone helpers + formula-safe CSV/XLSX export utilities
+- [x] Admin reporting service (overview, recap, attempts, members, analysis)
+- [x] Overview dashboard with live DB stats + trends
+- [x] Recap page with date range filters + export
+- [x] Exam results list/detail/ranking + export
+- [x] Members search, detail, deactivate, reset password, revoke sessions
+- [x] Question analysis (correct rate, option distribution, difficulty)
+- [x] Nav + lint/typecheck/test/build; commit; push
 
-### Phase 7 — Settings (this slice — done)
-- [x] Typed settings Zod schema + defaults + cached settings service (invalidate on save).
-- [x] Admin `/admin/settings` tabs: general, appearance, SEO, exam, accounts, content, maintenance, visitors.
-- [x] Audit log on every change; reset-per-tab with confirmation; no secrets in panel.
-- [x] Apply settings globally (layout, SEO, footer, registration, session, rate limit, exam defaults, maintenance gate).
-- [x] Content pages privacy/terms/FAQ from settings; announcements hook.
-- [x] Tests + lint/typecheck/test/build; commit.
-
-### Phase 6 (next)
-- [ ] Admin overview, recap, exam results, members, analysis, export.
-
-### Phase 7 remainder (later)
-- [ ] Visitors tracking UI + activity log browser (settings enables tracking).
+### Phase 7 remainder (next)
+- [ ] Visitors tracking UI + activity log browser
+- [ ] Announcements admin UI (settings content already has announcements text)
 
 ## Decisions
-- Phases 1–5 complete. Phase 2 role rename + Phase 7 settings implemented before Phase 6 reporting.
-- Role enum is `member` | `admin`. Public register always creates `member`. `requireAdmin` uses Next `forbidden()` (403).
-- Settings stored as JSON groups in `settings` table keys (`general`, `appearance`, …); legacy `registration_open` / `site_name` still merged/synced.
-- Exam defaults from settings seed new packages and freeze into attempt config (`maxAudioPlays`, shuffle, `explainWhen`) so later edits do not change live attempts.
-- Maintenance mode blocks non-admin pages; `/login` and `/admin` remain reachable for admins.
-- Attempt client payload uses `explainWhen` (not `explanationMode`) so mid-attempt JSON never contains the substring `explanation`.
+- GitHub remote: https://github.com/xidcrypto/eps-topik-exam (public).
+- Day boundaries use site timezone from settings (default Asia/Jakarta).
+- Export escapes formula injection (`=`, `+`, `-`, `@` prefixes); Excel via SpreadsheetML `.xls`.
+- Overview “active members” = distinct members with non-expired sessions created in last 7 days.
 
 ## Known issues
 - None identified.
@@ -48,7 +40,5 @@ Next step: Start Phase 6 admin reporting (overview, recap, exam results, members
 ## Last check results (lint / typecheck / test / build)
 - lint: clean
 - typecheck: clean
-- unit: 38 passed
-- integration: 10 passed
-- e2e: 4 passed
-- build: success (Next.js 16.5.3)
+- unit: 43 passed
+- build: success (admin routes + /api/export present)
