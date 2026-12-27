@@ -1,7 +1,7 @@
 # Progress
-Last updated: 2026-12-27 14:10 UTC
-Current phase: 6 — Admin reporting (complete)
-Next step: Phase 7 remainder — visitors tracking UI + activity log browser.
+Last updated: 2026-12-27 14:15 UTC
+Current phase: 7 — Visitors and system (complete)
+Next step: Phase 8 — hardening, E2E coverage extras, deploy (standalone, systemd, backups), README polish.
 
 ## Phases
 - [x] 1 Setup
@@ -10,35 +10,31 @@ Next step: Phase 7 remainder — visitors tracking UI + activity log browser.
 - [x] 4 Exam engine
 - [x] 5 Results and practice
 - [x] 6 Admin reporting
-- [ ] 7 Visitors and system
+- [x] 7 Visitors and system
 - [ ] 8 Hardening and deploy
 
 ## Current phase tasks
-### Phase 6
-- [x] Timezone helpers + formula-safe CSV/XLSX export utilities
-- [x] Admin reporting service (overview, recap, attempts, members, analysis)
-- [x] Overview dashboard with live DB stats + trends
-- [x] Recap page with date range filters + export
-- [x] Exam results list/detail/ranking + export
-- [x] Members search, detail, deactivate, reset password, revoke sessions
-- [x] Question analysis (correct rate, option distribution, difficulty)
-- [x] Nav + lint/typecheck/test/build; commit; push
-
-### Phase 7 remainder (next)
-- [ ] Visitors tracking UI + activity log browser
-- [ ] Announcements admin UI (settings content already has announcements text)
+### Phase 7 remainder
+- [x] Schema + migration: page_views, daily_stats, announcements (`0007_visitors_announcements`)
+- [x] Visitor hash (no raw IP), bot filter, retention purge, daily aggregates
+- [x] POST /api/track + client tracker
+- [x] Admin /admin/visitors (views, uniques, top pages, device/browser/referrer, online 5m)
+- [x] Admin /admin/activity (audit log browser)
+- [x] Admin /admin/announcements CRUD (schedule/hide)
+- [x] Privacy page tracking note; nav; tests; lint/typecheck/build; commit; push
 
 ## Decisions
-- GitHub remote: https://github.com/xidcrypto/eps-topik-exam (public).
-- Day boundaries use site timezone from settings (default Asia/Jakarta).
-- Export escapes formula injection (`=`, `+`, `-`, `@` prefixes); Excel via SpreadsheetML `.xls`.
-- Overview “active members” = distinct members with non-expired sessions created in last 7 days.
+- GitHub: https://github.com/xidcrypto/eps-topik-exam
+- Visitor hash = SHA-256(secret + dailyKey + ip + ua); raw IP never stored.
+- VISITOR_HASH_SECRET optional in env (dev fallback from APP_URL); documented in `.env.example`.
+- Announcements table is primary banner source; settings `announcementsMarkdown` remains optional blurb.
+- Retention purge opportunistic on track (15 min throttle) + admin button.
 
 ## Known issues
 - None identified.
 
 ## Last check results (lint / typecheck / test / build)
-- lint: clean
+- lint: clean (warnings fixed)
 - typecheck: clean
-- unit: 43 passed
-- build: success (admin routes + /api/export present)
+- unit: 47 passed
+- build: success (visitors, activity, announcements, /api/track present)

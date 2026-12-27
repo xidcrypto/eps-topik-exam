@@ -138,6 +138,45 @@ export const auditLogs = mysqlTable("audit_logs", {
   index("audit_logs_created_idx").on(table.createdAt),
 ]);
 
+/** Hashed visitor id only — never store raw IP. Daily salt rotates the hash. */
+export const pageViews = mysqlTable("page_views", {
+  id: varchar("id", { length: 36 }).primaryKey(),
+  visitorHash: varchar("visitor_hash", { length: 64 }).notNull(),
+  path: varchar("path", { length: 500 }).notNull(),
+  referrer: varchar("referrer", { length: 500 }),
+  device: varchar("device", { length: 40 }).notNull(),
+  browser: varchar("browser", { length: 40 }).notNull(),
+  createdAt: datetime("created_at", { mode: "date", fsp: 3 }).notNull(),
+}, (table) => [
+  index("page_views_created_idx").on(table.createdAt),
+  index("page_views_path_idx").on(table.path),
+  index("page_views_visitor_created_idx").on(table.visitorHash, table.createdAt),
+]);
+
+/** Kept after raw page_views are purged by retention. dateKey is YYYY-MM-DD in site TZ. */
+export const dailyStats = mysqlTable("daily_stats", {
+  dateKey: varchar("date_key", { length: 10 }).primaryKey(),
+  pageViews: int("page_views", { unsigned: true }).notNull().default(0),
+  uniqueVisitors: int("unique_visitors", { unsigned: true }).notNull().default(0),
+  attempts: int("attempts", { unsigned: true }).notNull().default(0),
+  averageScore: int("average_score", { unsigned: true }),
+  updatedAt: datetime("updated_at", { mode: "date", fsp: 3 }).notNull(),
+});
+
+export const announcements = mysqlTable("announcements", {
+  id: varchar("id", { length: 36 }).primaryKey(),
+  title: varchar("title", { length: 200 }).notNull(),
+  body: text("body").notNull(),
+  status: mysqlEnum("announcement_status", ["draft", "scheduled", "published", "hidden"]).notNull().default("draft"),
+  startsAt: datetime("starts_at", { mode: "date", fsp: 3 }),
+  endsAt: datetime("ends_at", { mode: "date", fsp: 3 }),
+  createdAt: datetime("created_at", { mode: "date", fsp: 3 }).notNull(),
+  updatedAt: datetime("updated_at", { mode: "date", fsp: 3 }).notNull(),
+}, (table) => [
+  index("announcements_status_idx").on(table.status),
+  index("announcements_starts_idx").on(table.startsAt),
+]);
+
 /** Full question + key snapshot frozen when an attempt starts (server-only; never send keys mid-attempt). */
 export type AttemptSnapshotOption = {
   id: string;

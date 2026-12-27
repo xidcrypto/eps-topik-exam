@@ -2,6 +2,7 @@ import Link from "next/link";
 import { buttonClassName } from "@/components/ui/button";
 import { pageMetadata } from "@/lib/seo";
 import { getCurrentUser, homePathForRole } from "@/server/auth/session";
+import { listActiveAnnouncements } from "@/server/services/announcements";
 import { getAppSettings } from "@/server/services/settings";
 
 export const metadata = pageMetadata({
@@ -26,7 +27,11 @@ const features = [
 ];
 
 export default async function HomePage() {
-  const [user, settings] = await Promise.all([getCurrentUser(), getAppSettings()]);
+  const [user, settings, activeAnnouncements] = await Promise.all([
+    getCurrentUser(),
+    getAppSettings(),
+    listActiveAnnouncements(),
+  ]);
   const { appearance, exam, content } = settings;
 
   return (
@@ -87,10 +92,20 @@ export default async function HomePage() {
         ) : null}
       </section>
 
-      {content.announcementsMarkdown ? (
-        <section className="surface-card mt-10 space-y-2 p-6">
+      {activeAnnouncements.length > 0 || content.announcementsMarkdown ? (
+        <section className="mt-10 space-y-4">
           <h2 className="text-xl font-semibold">Pengumuman</h2>
-          <p className="whitespace-pre-wrap text-sm text-muted-foreground">{content.announcementsMarkdown}</p>
+          {activeAnnouncements.map((item) => (
+            <article key={item.id} className="surface-card space-y-2 p-6">
+              <h3 className="text-lg font-semibold">{item.title}</h3>
+              <p className="whitespace-pre-wrap text-sm text-muted-foreground">{item.body}</p>
+            </article>
+          ))}
+          {content.announcementsMarkdown ? (
+            <article className="surface-card space-y-2 p-6">
+              <p className="whitespace-pre-wrap text-sm text-muted-foreground">{content.announcementsMarkdown}</p>
+            </article>
+          ) : null}
         </section>
       ) : null}
 

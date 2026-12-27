@@ -50,6 +50,13 @@
       "when": 1798380000000,
       "tag": "0006_member_role_and_settings",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "5",
+      "when": 1798381000000,
+      "tag": "0007_visitors_announcements",
+      "breakpoints": true
     }
   ]
 }

@@ -1,8 +1,10 @@
 import type { Metadata, Viewport } from "next";
+import { Suspense } from "react";
 import { Noto_Sans_KR } from "next/font/google";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { MaintenanceGate } from "@/components/maintenance-gate";
+import { PageViewTracker } from "@/components/page-view-tracker";
 import { buildRootMetadata, websiteJsonLd } from "@/lib/seo";
 import { getCurrentUser } from "@/server/auth/session";
 import { getAppSettings } from "@/server/services/settings";
@@ -78,6 +80,9 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
           contactEmail={settings.general.contactEmail}
           contactPhone={settings.general.contactPhone}
         />
+        <Suspense fallback={null}>
+          <PageViewTracker enabled={settings.visitors.trackingEnabled} />
+        </Suspense>
       </body>
     </html>
   );

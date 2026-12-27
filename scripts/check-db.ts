@@ -23,6 +23,9 @@ async function main() {
         "audit_logs",
         "attempts",
         "attempt_answers",
+        "page_views",
+        "daily_stats",
+        "announcements",
       ];
       const [tables] = await connection.query<RowDataPacket[]>(
         "SELECT TABLE_NAME, TABLE_COLLATION FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN (?)",

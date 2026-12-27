@@ -11,6 +11,8 @@ export const environmentSchema = z.object({
   DATABASE_URL: databaseUrl,
   APP_URL: z.string().url().refine((value) => URL.canParse(value) && ["http:", "https:"].includes(new URL(value).protocol)),
   STORAGE_DIR: z.string().trim().min(1).default("./storage"),
+  /** Used only to hash visitor identifiers; never logged. Min 16 chars in production. */
+  VISITOR_HASH_SECRET: z.string().min(16).optional(),
 });
 
 export function parseEnvironment(input: Record<string, string | undefined>) {
