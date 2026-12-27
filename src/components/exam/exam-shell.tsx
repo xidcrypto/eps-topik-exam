@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition, type FormEvent } from "react";
 import {
   Check,
   ChevronLeft,
@@ -8,8 +8,7 @@ import {
   Flag,
   Headphones,
   Loader2,
-  Minus,
-  Plus,
+  Menu,
   Volume2,
   ZoomIn,
   ZoomOut,
@@ -21,7 +20,6 @@ import {
   submitAttemptAction,
 } from "@/server/actions/exam";
 import type { ClientExamAnswer, ClientExamQuestion, StudentAttemptView } from "@/lib/exam-types";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useFormConfirm } from "@/components/ui/form-confirm";
 import { Lightbox } from "@/components/ui/lightbox";
@@ -69,6 +67,7 @@ export function ExamShell({ initial }: { initial: StudentAttemptView }) {
   const [imageZoomById, setImageZoomById] = useState<Record<string, number>>({});
   const [imageLightbox, setImageLightbox] = useState(false);
   const [navOpen, setNavOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [pending, startTransition] = useTransition();
   const submitConfirm = useFormConfirm(true);
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -118,7 +117,7 @@ export function ExamShell({ initial }: { initial: StudentAttemptView }) {
     const tick = () => {
       const remaining = Math.max(0, deadlineMs - (Date.now() + serverOffset));
       el.textContent = formatMs(remaining);
-      el.dataset.urgent = remaining <= 60_000 ? "1" : "0";
+      el.dataset.urgency = remaining <= 60_000 ? "danger" : remaining <= 5 * 60_000 ? "warn" : "ok";
       if (remaining === 0 && initial.mode === "simulation" && !reloadedRef.current) {
         reloadedRef.current = true;
         window.location.reload();
@@ -340,36 +339,51 @@ export function ExamShell({ initial }: { initial: StudentAttemptView }) {
 
   if (!current) {
     return (
-      <section className="surface-card mx-auto max-w-3xl p-6">
+      <section className="mx-auto max-w-3xl p-6">
         <p>Tidak ada soal pada bagian ini.</p>
       </section>
     );
   }
 
+  const marks = ["①", "②", "③", "④"];
+  const isLastQuestion = currentIndex >= sectionQuestions.length - 1;
+  const progress = sectionQuestions.length ? answeredInSection / sectionQuestions.length : 0;
+  const plays = currentAnswer?.audioPlays ?? 0;
+  const playsLeft = Math.max(0, initial.maxAudioPlays - plays);
+
+  const guardSubmit = (event: FormEvent<HTMLFormElement>) => {
+    const unanswered = sectionQuestions.filter((q) => !answers[q.id]?.optionId).length;
+    const msg =
+      unanswered > 0
+        ? `Masih ada ${unanswered} soal belum dijawab. Kumpulkan sesi sekarang?`
+        : "Kumpulkan sesi sekarang? Jawaban tidak dapat diubah setelah dikirim.";
+    submitConfirm.guard(event, msg);
+  };
+
   const navigatorGrid = (
-    <div className="grid grid-cols-5 gap-2 sm:grid-cols-6 md:grid-cols-8 lg:grid-cols-5">
+    <div className="grid grid-cols-5 gap-2">
       {sectionQuestions.map((question, index) => {
         const answer = answers[question.id];
         const active = question.id === current.id;
+        const answered = Boolean(answer?.optionId);
+        const unsure = Boolean(answer?.flagged);
         return (
           <button
             key={question.id}
             type="button"
             className={cn(
-              "relative min-h-11 rounded-lg border text-sm font-semibold transition",
-              active && "border-primary bg-primary text-primary-foreground shadow-[var(--shadow-xs)]",
-              !active && answer?.optionId && "border-success/40 bg-success/10 text-success",
-              !active && answer?.flagged && !answer.optionId && "border-warning/50 bg-warning/10 text-warning",
-              !active && !answer?.optionId && !answer?.flagged && "border-border bg-card hover:bg-muted",
+              "relative min-h-11 rounded-xl border text-sm font-semibold",
+              active && "border-primary bg-primary text-primary-foreground",
+              !active && answered && "border-primary/40 bg-primary-soft text-primary",
+              !active && !answered && unsure && "border-warning bg-warning/10 text-warning",
+              !active && !answered && !unsure && "border-border bg-card text-muted-foreground",
             )}
             onClick={() => selectQuestion(question.id)}
             aria-current={active ? "true" : undefined}
-            aria-label={`Soal ${index + 1}${answer?.optionId ? ", sudah dijawab" : ""}${answer?.flagged ? ", ditandai ragu" : ""}`}
+            aria-label={`Soal ${index + 1}${answered ? ", sudah dijawab" : ", kosong"}${unsure ? ", ragu" : ""}`}
           >
             {index + 1}
-            {answer?.flagged ? (
-              <span className="absolute right-1 top-1 h-1.5 w-1.5 rounded-full bg-warning" aria-hidden />
-            ) : null}
+            {unsure ? <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-warning" aria-hidden /> : null}
           </button>
         );
       })}
@@ -377,386 +391,280 @@ export function ExamShell({ initial }: { initial: StudentAttemptView }) {
   );
 
   return (
-    <div className="flex min-h-[calc(100dvh-4rem)] flex-col bg-background">
-      <audio ref={audioRef} preload="none" className="hidden" controls={false} />
+    <div className="flex h-full min-h-0 flex-1 flex-col bg-background">
+      <audio ref={audioRef} preload="none" className="hidden" />
 
-      {/* Top bar */}
-      <header className="sticky top-0 z-30 border-b border-border/80 bg-card/95 backdrop-blur-md supports-[backdrop-filter]:bg-card/80">
-        <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-3 px-3 py-2.5 sm:px-4">
-          <div className="min-w-0 space-y-0.5">
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge tone="primary">{isPractice ? "Latihan" : "Simulasi CBT"}</Badge>
-              {!isPractice && initial.currentSection ? (
-                <Badge>{sectionLabel(initial.currentSection)}</Badge>
-              ) : null}
-            </div>
-            <p className="truncate text-sm font-semibold sm:text-base">{initial.packageTitle}</p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-            {/* Autosave */}
-            <div
-              className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-border bg-background px-3 text-xs font-medium text-muted-foreground"
-              role="status"
+      <header className="shrink-0 border-b border-border bg-card" style={{ paddingTop: "env(safe-area-inset-top)" }}>
+        <div className="flex h-12 max-h-16 items-center gap-2 px-3">
+          <p className="shrink-0 text-sm font-bold tabular-nums" aria-live="polite">
+            {currentIndex + 1}/{sectionQuestions.length}
+          </p>
+          <p className="flex min-w-0 flex-1 items-center gap-1 text-xs font-medium text-muted-foreground" role="status" aria-live="polite">
+            {saveState === "saving" ? (
+              <>
+                <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" aria-hidden />
+                <span className="truncate">Menyimpan</span>
+              </>
+            ) : saveState === "saved" ? (
+              <>
+                <Check className="h-3.5 w-3.5 shrink-0 text-success" aria-hidden />
+                <span className="truncate">Tersimpan</span>
+              </>
+            ) : saveState === "error" ? (
+              <span className="truncate text-destructive">{saveMessage ?? "Gagal simpan"}</span>
+            ) : null}
+          </p>
+          {!isPractice && initial.sectionDeadline && initial.status === "in_progress" ? (
+            <span
+              ref={timerRef}
+              className="shrink-0 font-mono text-base font-bold tabular-nums data-[urgency=warn]:text-warning data-[urgency=danger]:text-destructive"
               aria-live="polite"
+              aria-label="Sisa waktu"
             >
-              {saveState === "saving" ? (
-                <>
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
-                  Menyimpan…
-                </>
-              ) : saveState === "saved" ? (
-                <>
-                  <Check className="h-3.5 w-3.5 text-success" aria-hidden />
-                  {saveMessage ?? "Tersimpan"}
-                </>
-              ) : saveState === "error" ? (
-                <span className="text-destructive">{saveMessage ?? "Gagal simpan"}</span>
-              ) : (
-                "Siap"
-              )}
-            </div>
-
-            {/* Font size */}
-            <div className="inline-flex items-center rounded-full border border-border bg-background p-0.5" role="group" aria-label="Ukuran teks">
-              <button
-                type="button"
-                className="touch-target inline-flex h-9 w-9 items-center justify-center rounded-full hover:bg-muted disabled:opacity-40"
-                onClick={() => setFontScale((s) => Math.max(0.85, Number((s - 0.1).toFixed(2))))}
-                disabled={fontScale <= 0.85}
-                aria-label="Perkecil teks"
-              >
-                <Minus className="h-4 w-4" />
-              </button>
-              <span className="w-8 text-center text-xs font-semibold tabular-nums">{Math.round(fontScale * 100)}</span>
-              <button
-                type="button"
-                className="touch-target inline-flex h-9 w-9 items-center justify-center rounded-full hover:bg-muted disabled:opacity-40"
-                onClick={() => setFontScale((s) => Math.min(1.4, Number((s + 0.1).toFixed(2))))}
-                disabled={fontScale >= 1.4}
-                aria-label="Perbesar teks"
-              >
-                <Plus className="h-4 w-4" />
-              </button>
-            </div>
-
-            {/* Timer */}
-            {!isPractice && initial.sectionDeadline && initial.status === "in_progress" ? (
-              <div className="rounded-xl border border-border bg-background px-3 py-1.5 text-center">
-                <p className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">Sisa waktu</p>
-                <span
-                  ref={timerRef}
-                  className="font-mono text-xl font-bold tabular-nums data-[urgent=1]:text-destructive"
-                  aria-live="polite"
-                >
-                  …
-                </span>
-              </div>
-            ) : (
-              <p className="hidden text-xs text-muted-foreground sm:block">
-                {isPractice ? "Tanpa batas waktu" : "—"}
-              </p>
-            )}
-          </div>
+              …
+            </span>
+          ) : null}
+          <button
+            type="button"
+            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-border"
+            aria-label="Menu ujian"
+            aria-expanded={menuOpen}
+            onClick={() => setMenuOpen(true)}
+          >
+            <Menu className="h-5 w-5" aria-hidden />
+          </button>
         </div>
-        <div className="border-t border-border/60 bg-muted/30 px-3 py-1.5 text-center text-xs text-muted-foreground sm:px-4">
-          Dijawab {answeredInSection}/{sectionQuestions.length}
-          {flaggedInSection ? ` · ditandai ragu ${flaggedInSection}` : ""}
-          {!isPractice ? " · timer di server" : " · pembahasan setelah menjawab"}
+        <div className="h-1 overflow-hidden bg-muted" aria-hidden>
+          <div className="h-full w-full origin-left bg-primary" style={{ transform: `scaleX(${progress})` }} />
         </div>
       </header>
 
-      <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-4 px-3 py-4 sm:px-4 lg:flex-row lg:items-start">
-        {/* Question column */}
-        <section className="min-w-0 flex-1 space-y-4">
-          <article className="surface-card space-y-5 p-4 sm:p-6">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <p className="text-sm text-muted-foreground">
-                  Soal {currentIndex + 1} dari {sectionQuestions.length}
-                  {current.categoryName ? ` · ${current.categoryName}` : ""}
-                </p>
-                <h1 className="mt-1 text-lg font-bold tracking-tight sm:text-xl">Pertanyaan</h1>
-              </div>
-              <Button
-                type="button"
-                variant={currentAnswer?.flagged ? "secondary" : "outline"}
-                size="sm"
-                onClick={() => onToggleFlag(current.id)}
-                aria-pressed={currentAnswer?.flagged ?? false}
-                disabled={Boolean(currentAnswer?.locked && isPractice)}
-              >
-                <Flag className={cn("h-4 w-4", currentAnswer?.flagged && "fill-current")} aria-hidden />
-                {currentAnswer?.flagged ? "Ragu" : "Tandai ragu"}
-              </Button>
-            </div>
+      <div className="min-h-0 flex-1 overflow-y-auto px-3 py-3">
+        <div className="mx-auto flex w-full max-w-2xl flex-col gap-2">
+          <div className="flex items-center justify-between gap-2">
+            <p className="truncate text-xs font-medium text-muted-foreground">
+              {!isPractice && initial.currentSection ? sectionLabel(initial.currentSection) : "Latihan"}
+              {current.categoryName ? ` · ${current.categoryName}` : ""}
+            </p>
+            <button
+              type="button"
+              className={cn(
+                "inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border",
+                currentAnswer?.flagged ? "border-warning bg-warning/10 text-warning" : "border-border text-muted-foreground",
+              )}
+              aria-label={currentAnswer?.flagged ? "Hapus tanda ragu" : "Tandai ragu"}
+              aria-pressed={currentAnswer?.flagged ?? false}
+              disabled={Boolean(currentAnswer?.locked && isPractice)}
+              onClick={() => onToggleFlag(current.id)}
+            >
+              <Flag className={cn("h-4 w-4", currentAnswer?.flagged && "fill-current")} aria-hidden />
+            </button>
+          </div>
 
-            {current.passage ? (
-              <div
-                className="exam-passage rounded-xl border border-border bg-muted/35 p-4 leading-relaxed whitespace-pre-wrap sm:p-5"
-                style={{ fontSize: fontPx }}
-                lang="ko"
-              >
-                {current.passage}
-              </div>
-            ) : null}
-
-            {current.imageId ? (
-              <div className="space-y-2">
-                <div className="overflow-hidden rounded-xl border border-border bg-card">
-                  <button
-                    type="button"
-                    className="block w-full cursor-zoom-in p-2"
-                    onClick={() => setImageLightbox(true)}
-                    aria-label="Perbesar gambar soal"
-                  >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={`/api/media/${current.imageId}`}
-                      alt="Gambar soal"
-                      className="mx-auto max-h-80 object-contain transition-transform"
-                      style={{ transform: `scale(${imageZoom})`, transformOrigin: "center center" }}
-                    />
-                  </button>
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setImageZoom((z) => Math.max(1, Number((z - 0.25).toFixed(2))))}
-                    disabled={imageZoom <= 1}
-                    aria-label="Perkecil gambar"
-                  >
-                    <ZoomOut className="h-4 w-4" />
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setImageZoom((z) => Math.min(2.5, Number((z + 0.25).toFixed(2))))}
-                    disabled={imageZoom >= 2.5}
-                    aria-label="Perbesar gambar"
-                  >
-                    <ZoomIn className="h-4 w-4" />
-                  </Button>
-                  <span className="text-xs text-muted-foreground">{Math.round(imageZoom * 100)}%</span>
-                </div>
-              </div>
-            ) : null}
-
-            {current.audioId ? (
-              <div className="flex flex-wrap items-center gap-3 rounded-xl border border-primary/20 bg-primary-soft/50 p-4">
-                <Button type="button" onClick={() => void onPlayAudio(current)}>
-                  <Volume2 className="h-4 w-4" aria-hidden />
-                  Putar audio
-                </Button>
-                <div className="text-sm text-muted-foreground">
-                  <p className="inline-flex items-center gap-1.5 font-medium text-foreground">
-                    <Headphones className="h-4 w-4" aria-hidden />
-                    Putar {currentAnswer?.audioPlays ?? 0}/{initial.maxAudioPlays}
-                  </p>
-                  <p className="text-xs">Batas dihitung di server. Mulai dari ketukan Anda.</p>
-                </div>
-              </div>
-            ) : null}
-
-            <p
-              className="exam-prompt font-medium leading-relaxed whitespace-pre-wrap"
-              style={{ fontSize: fontPx + 2 }}
+          {current.passage ? (
+            <div
+              className="exam-passage rounded-xl bg-primary-soft px-3 py-2 leading-snug whitespace-pre-wrap"
+              style={{ fontSize: Math.max(15, fontPx - 1) }}
               lang="ko"
             >
-              {current.prompt}
-            </p>
+              {current.passage}
+            </div>
+          ) : null}
 
-            <fieldset className="space-y-3" disabled={Boolean(currentAnswer?.locked)}>
-              <legend className="sr-only">Pilihan jawaban</legend>
-              {current.options.map((option, index) => {
-                const selected = currentAnswer?.optionId === option.id;
-                const label = String.fromCharCode(65 + index);
-                const showKey = currentAnswer?.locked && option.isCorrect;
-                const showWrong = currentAnswer?.locked && selected && option.isCorrect === false;
-                return (
-                  <label
-                    key={option.id}
-                    className={cn(
-                      "flex min-h-14 cursor-pointer items-start gap-3 rounded-2xl border-2 p-4 transition sm:p-5",
-                      selected && !currentAnswer?.locked && "border-primary bg-primary-soft shadow-[var(--shadow-glow)]",
-                      showKey && "border-success/60 bg-success/10",
-                      showWrong && "border-destructive/50 bg-destructive/10",
-                      !selected && !showKey && "border-border hover:border-primary/40 hover:bg-muted/40",
-                      currentAnswer?.locked && "cursor-default",
-                    )}
-                  >
-                    <input
-                      type="radio"
-                      className="sr-only"
-                      name={`q-${current.id}`}
-                      checked={selected}
-                      disabled={Boolean(currentAnswer?.locked)}
-                      onChange={() => onSelectOption(current, option.id)}
-                    />
-                    <span
-                      className={cn(
-                        "inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-sm font-bold",
-                        selected ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground",
-                      )}
-                      aria-hidden
-                    >
-                      {label}
-                    </span>
-                    <span
-                      className="exam-option-text flex-1 pt-1 leading-relaxed whitespace-pre-wrap"
-                      style={{ fontSize: fontPx }}
-                      lang="ko"
-                    >
-                      {option.text}
-                      {showKey ? " · kunci" : ""}
-                      {showWrong ? " · jawaban Anda" : ""}
-                      {option.imageId ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
-                          src={`/api/media/${option.imageId}`}
-                          alt={`Pilihan ${label}`}
-                          className="mt-2 max-h-40 rounded-lg border border-border object-contain"
-                        />
-                      ) : null}
-                    </span>
-                  </label>
-                );
-              })}
-            </fieldset>
+          {current.imageId ? (
+            <button type="button" className="overflow-hidden rounded-xl border border-border bg-card" onClick={() => setImageLightbox(true)} aria-label="Perbesar gambar soal">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={`/api/media/${current.imageId}`}
+                alt="Gambar soal"
+                className="mx-auto max-h-40 object-contain"
+                style={{ transform: `scale(${imageZoom})`, transformOrigin: "center center" }}
+              />
+            </button>
+          ) : null}
 
-            {currentFeedback && currentAnswer?.locked ? (
-              <div
-                className={cn(
-                  "rounded-xl border p-4 text-sm",
-                  currentFeedback.isCorrect ? "border-success/40 bg-success/10" : "border-warning/40 bg-warning/10",
-                )}
-                role="status"
-              >
-                <p className="font-semibold">{currentFeedback.isCorrect ? "Benar" : "Belum tepat"}</p>
-                {currentFeedback.explanation ? (
-                  <p className="mt-2 whitespace-pre-wrap text-muted-foreground" lang="ko">
-                    <span className="font-medium text-foreground">Pembahasan: </span>
-                    {currentFeedback.explanation}
-                  </p>
-                ) : null}
+          {current.audioId ? (
+            <div className="flex items-center gap-3 rounded-xl border border-primary/20 bg-primary-soft px-3 py-2">
+              <Button type="button" size="sm" className="shrink-0" onClick={() => void onPlayAudio(current)} disabled={playsLeft <= 0}>
+                <Volume2 className="h-4 w-4" aria-hidden />
+                Putar
+              </Button>
+              <div className="min-w-0 text-sm">
+                <p className="inline-flex items-center gap-1.5 font-semibold">
+                  <Headphones className="h-4 w-4 shrink-0" aria-hidden />
+                  Audio mendengar
+                </p>
+                <p className="text-xs text-muted-foreground">Sisa putar {playsLeft} dari {initial.maxAudioPlays}</p>
               </div>
-            ) : null}
-
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-4">
-              <Button type="button" variant="outline" disabled={currentIndex <= 0} onClick={goPrev}>
-                <ChevronLeft className="h-4 w-4" aria-hidden />
-                Sebelumnya
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                className="lg:hidden"
-                onClick={() => setNavOpen((o) => !o)}
-                aria-expanded={navOpen}
-              >
-                Navigator
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                disabled={currentIndex >= sectionQuestions.length - 1}
-                onClick={goNext}
-              >
-                Berikutnya
-                <ChevronRight className="h-4 w-4" aria-hidden />
-              </Button>
             </div>
-          </article>
+          ) : null}
 
-          {/* Always-visible exit actions on mobile (aside can be collapsed). */}
-          <div className="surface-card space-y-3 p-4 lg:hidden">
-            {!isPractice && !isLastSection ? (
-              <form action={completeSectionAction}>
-                <input type="hidden" name="attemptId" value={initial.id} />
-                <Button type="submit" variant="secondary" className="w-full" disabled={pending}>
-                  Selesai bagian ini
-                </Button>
-              </form>
-            ) : null}
-            <form
-              action={submitAttemptAction}
-              onSubmit={(event) => {
-                const unanswered = sectionQuestions.filter((q) => !answers[q.id]?.optionId).length;
-                const msg =
-                  unanswered > 0
-                    ? `Masih ada ${unanswered} soal belum dijawab. Kirim seluruh sesi sekarang?`
-                    : "Kirim seluruh sesi sekarang? Jawaban tidak dapat diubah setelah dikirim.";
-                submitConfirm.guard(event, msg);
-              }}
+          <p className="exam-prompt font-medium leading-snug whitespace-pre-wrap" style={{ fontSize: fontPx }} lang="ko">
+            {current.prompt}
+          </p>
+
+          <fieldset className="space-y-2" disabled={Boolean(currentAnswer?.locked)}>
+            <legend className="sr-only">Pilihan jawaban</legend>
+            {current.options.map((option, index) => {
+              const selected = currentAnswer?.optionId === option.id;
+              const mark = marks[index] ?? String(index + 1);
+              const showKey = currentAnswer?.locked && option.isCorrect;
+              const showWrong = currentAnswer?.locked && selected && option.isCorrect === false;
+              return (
+                <label
+                  key={option.id}
+                  className={cn(
+                    "flex min-h-14 cursor-pointer items-center gap-3 rounded-xl border-2 bg-card px-3",
+                    selected && !currentAnswer?.locked && "border-primary bg-primary-soft",
+                    showKey && "border-success bg-success/10",
+                    showWrong && "border-destructive bg-destructive/10",
+                    !selected && !showKey && "border-border",
+                    currentAnswer?.locked && "cursor-default",
+                  )}
+                >
+                  <input
+                    type="radio"
+                    className="sr-only"
+                    name={`q-${current.id}`}
+                    checked={selected}
+                    disabled={Boolean(currentAnswer?.locked)}
+                    onChange={() => onSelectOption(current, option.id)}
+                  />
+                  <span
+                    className={cn(
+                      "inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-bold",
+                      selected ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground",
+                    )}
+                    aria-hidden
+                  >
+                    {mark}
+                  </span>
+                  <span className="exam-option-text min-w-0 flex-1 leading-snug whitespace-pre-wrap" lang="ko">
+                    {option.text}
+                    {showKey ? " · kunci" : ""}
+                    {showWrong ? " · jawaban Anda" : ""}
+                    {option.imageId ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={`/api/media/${option.imageId}`} alt={`Pilihan ${mark}`} className="mt-2 max-h-28 rounded-lg border border-border object-contain" />
+                    ) : null}
+                  </span>
+                </label>
+              );
+            })}
+          </fieldset>
+
+          {currentFeedback && currentAnswer?.locked ? (
+            <div
+              className={cn(
+                "rounded-xl border px-3 py-2 text-sm",
+                currentFeedback.isCorrect ? "border-success/40 bg-success/10" : "border-warning/40 bg-warning/10",
+              )}
+              role="status"
             >
-              <input type="hidden" name="attemptId" value={initial.id} />
-              <Button type="submit" className="w-full" disabled={pending}>
-                {isPractice ? "Selesai & lihat skor" : isLastSection ? "Kirim ujian" : "Kirim seluruh ujian"}
-              </Button>
-            </form>
-          </div>
-        </section>
-
-        {/* Side panel */}
-        <aside className="hidden w-full space-y-4 lg:sticky lg:top-28 lg:block lg:w-72 lg:shrink-0">
-          <div className="surface-card space-y-3 p-4">
-            <p className="text-sm font-semibold">Navigator soal</p>
-            {navigatorGrid}
-            <div className="flex flex-wrap gap-3 pt-1 text-[11px] text-muted-foreground">
-              <span className="inline-flex items-center gap-1">
-                <span className="h-2.5 w-2.5 rounded-sm bg-success/40" /> Dijawab
-              </span>
-              <span className="inline-flex items-center gap-1">
-                <span className="h-2.5 w-2.5 rounded-sm bg-warning/50" /> Ragu
-              </span>
-              <span className="inline-flex items-center gap-1">
-                <span className="h-2.5 w-2.5 rounded-sm bg-primary" /> Aktif
-              </span>
+              <p className="font-semibold">{currentFeedback.isCorrect ? "Benar" : "Belum tepat"}</p>
+              {currentFeedback.explanation ? (
+                <p className="mt-1 whitespace-pre-wrap leading-snug text-muted-foreground" lang="ko">
+                  {currentFeedback.explanation}
+                </p>
+              ) : null}
             </div>
-          </div>
-
-          <div className="surface-card space-y-3 p-4 max-lg:hidden">
-            {!isPractice && !isLastSection ? (
-              <form action={completeSectionAction}>
-                <input type="hidden" name="attemptId" value={initial.id} />
-                <Button type="submit" variant="secondary" className="w-full" disabled={pending}>
-                  Selesai bagian ini
-                </Button>
-              </form>
-            ) : null}
-            <form
-              action={submitAttemptAction}
-              onSubmit={(event) => {
-                const unanswered = sectionQuestions.filter((q) => !answers[q.id]?.optionId).length;
-                const msg =
-                  unanswered > 0
-                    ? `Masih ada ${unanswered} soal belum dijawab. Kirim seluruh sesi sekarang?`
-                    : "Kirim seluruh sesi sekarang? Jawaban tidak dapat diubah setelah dikirim.";
-                submitConfirm.guard(event, msg);
-              }}
-            >
-              <input type="hidden" name="attemptId" value={initial.id} />
-              <Button type="submit" className="w-full" disabled={pending}>
-                {isPractice ? "Selesai & lihat skor" : isLastSection ? "Kirim ujian" : "Kirim seluruh ujian"}
-              </Button>
-            </form>
-          </div>
-        </aside>
+          ) : null}
+        </div>
       </div>
 
-      <Sheet open={navOpen} onOpenChange={setNavOpen} title="Navigator soal">
+      <nav
+        className="shrink-0 border-t border-border bg-card px-3 pt-2"
+        style={{ paddingBottom: "max(0.5rem, env(safe-area-inset-bottom))" }}
+        aria-label="Navigasi soal"
+      >
+        <div className="mx-auto flex w-full max-w-2xl items-center gap-2">
+          <Button type="button" variant="outline" className="min-h-11 min-w-0 flex-1 px-2 text-xs sm:text-sm" disabled={currentIndex <= 0} onClick={goPrev}>
+            <ChevronLeft className="h-4 w-4 shrink-0" aria-hidden />
+            Sebelumnya
+          </Button>
+          <Button type="button" variant="outline" className="min-h-11 min-w-0 flex-1 px-2 text-xs sm:text-sm" onClick={() => setNavOpen(true)}>
+            Daftar soal
+          </Button>
+          {isLastQuestion ? (
+            !isPractice && !isLastSection ? (
+              <form action={completeSectionAction} className="min-w-0 flex-1">
+                <input type="hidden" name="attemptId" value={initial.id} />
+                <Button type="submit" className="min-h-11 w-full px-2 text-xs sm:text-sm" disabled={pending}>
+                  Lanjut bagian
+                </Button>
+              </form>
+            ) : (
+              <form action={submitAttemptAction} onSubmit={guardSubmit} className="min-w-0 flex-1">
+                <input type="hidden" name="attemptId" value={initial.id} />
+                <Button type="submit" className="min-h-11 w-full px-2 text-xs sm:text-sm" disabled={pending}>
+                  Kumpulkan
+                </Button>
+              </form>
+            )
+          ) : (
+            <Button type="button" className="min-h-11 min-w-0 flex-1 px-2 text-xs sm:text-sm" onClick={goNext}>
+              Berikutnya
+              <ChevronRight className="h-4 w-4 shrink-0" aria-hidden />
+            </Button>
+          )}
+        </div>
+      </nav>
+
+      <Sheet open={navOpen} onOpenChange={setNavOpen} title="Daftar soal">
+        <p className="mb-3 text-xs text-muted-foreground">
+          {answeredInSection} dijawab
+          {flaggedInSection ? ` · ${flaggedInSection} ragu` : ""} · {sectionQuestions.length - answeredInSection} kosong
+        </p>
         {navigatorGrid}
+        <ul className="mt-3 flex flex-wrap gap-3 text-xs text-muted-foreground">
+          <li className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-sm bg-primary-soft" /> Dijawab</li>
+          <li className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-sm bg-warning/40" /> Ragu</li>
+          <li className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-sm border border-border" /> Kosong</li>
+        </ul>
+      </Sheet>
+
+      <Sheet open={menuOpen} onOpenChange={setMenuOpen} title="Menu ujian">
+        <div className="space-y-4">
+          <div>
+            <p className="text-sm font-semibold">Ukuran teks</p>
+            <div className="mt-2 flex items-center gap-2" role="group" aria-label="Ukuran teks">
+              <Button type="button" variant="outline" className="min-h-11 flex-1" onClick={() => setFontScale((s) => Math.max(0.85, Number((s - 0.1).toFixed(2))))} disabled={fontScale <= 0.85} aria-label="Perkecil teks">
+                A−
+              </Button>
+              <Button type="button" variant="outline" className="min-h-11 flex-1" onClick={() => setFontScale((s) => Math.min(1.4, Number((s + 0.1).toFixed(2))))} disabled={fontScale >= 1.4} aria-label="Perbesar teks">
+                A+
+              </Button>
+            </div>
+          </div>
+          {current.imageId ? (
+            <div className="flex items-center gap-2">
+              <Button type="button" variant="outline" size="icon" aria-label="Perkecil gambar" disabled={imageZoom <= 1} onClick={() => setImageZoom((z) => Math.max(1, Number((z - 0.25).toFixed(2))))}>
+                <ZoomOut className="h-4 w-4" />
+              </Button>
+              <Button type="button" variant="outline" size="icon" aria-label="Perbesar gambar" disabled={imageZoom >= 2.5} onClick={() => setImageZoom((z) => Math.min(2.5, Number((z + 0.25).toFixed(2))))}>
+                <ZoomIn className="h-4 w-4" />
+              </Button>
+            </div>
+          ) : null}
+          <form action={submitAttemptAction} onSubmit={guardSubmit}>
+            <input type="hidden" name="attemptId" value={initial.id} />
+            <Button type="submit" className="min-h-11 w-full" disabled={pending}>
+              Kumpulkan
+            </Button>
+          </form>
+          <p className="text-xs text-muted-foreground">
+            {isPractice ? "Pembahasan muncul setelah jawaban dikunci." : "Keluar hanya lewat Kumpulkan."}
+          </p>
+        </div>
       </Sheet>
       {submitConfirm.dialog}
       <Lightbox
-        open={imageLightbox && Boolean(current?.imageId)}
+        open={imageLightbox && Boolean(current.imageId)}
         onOpenChange={setImageLightbox}
-        src={current?.imageId ? `/api/media/${current.imageId}` : ""}
+        src={current.imageId ? `/api/media/${current.imageId}` : ""}
         alt="Gambar soal"
       />
     </div>
   );
 }
+

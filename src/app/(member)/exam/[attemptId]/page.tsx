@@ -44,9 +44,9 @@ export default async function ExamAttemptPage({ params }: PageProps) {
     />
   );
 
-  if (attempt.lockEnabled) {
-    return <ExamLockGuard attempt={attempt}>{shell}</ExamLockGuard>;
-  }
-
-  return shell;
+  return (
+    <div className="fixed inset-0 z-30 flex flex-col bg-background">
+      {attempt.lockEnabled ? <ExamLockGuard attempt={attempt}>{shell}</ExamLockGuard> : shell}
+    </div>
+  );
 }

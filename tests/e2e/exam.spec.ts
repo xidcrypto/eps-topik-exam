@@ -58,7 +58,7 @@ async function confirmRulesIfPresent(page: Page) {
     await page.getByRole("checkbox").check();
     await page.getByRole("button", { name: /Mulai simulasi|Mulai latihan/ }).click();
   }
-  await expect(page.getByText("Simulasi CBT", { exact: true })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole("button", { name: "Daftar soal" })).toBeVisible({ timeout: 20_000 });
 }
 
 /** Answer current question (first option card) then go next when available. */
@@ -193,7 +193,8 @@ test("mobile register → simulation → answer → submit → result", async ({
     await answerCurrentAndMaybeNext(page, i < questionIds.length - 1);
   }
 
-  await page.getByRole("button", { name: /Kirim ujian|Kirim seluruh ujian/ }).click();
+  await page.getByRole("button", { name: "Kumpulkan" }).click();
+  await page.getByRole("button", { name: "Lanjutkan" }).click();
   await expect(page).toHaveURL(/\/results\/[0-9a-f-]{36}$/i, { timeout: 20_000 });
   await expect(page.getByRole("heading", { name: "Hasil simulasi" })).toBeVisible();
   await expect(page.getByText(packageTitle)).toBeVisible();
@@ -230,7 +231,7 @@ test("exam lock: rules, resume after reload, redirect from dashboard", async ({ 
   await expect(page.getByRole("button", { name: "Mulai simulasi" })).toBeDisabled();
   await page.getByRole("checkbox").check();
   await page.getByRole("button", { name: "Mulai simulasi" }).click();
-  await expect(page.getByText("Simulasi CBT", { exact: true })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole("button", { name: "Daftar soal" })).toBeVisible({ timeout: 20_000 });
 
   // Answer first question then reload (resume).
   await page.locator("fieldset label").first().click();
@@ -239,15 +240,17 @@ test("exam lock: rules, resume after reload, redirect from dashboard", async ({ 
   await expect(page).toHaveURL(examUrl);
   // Rules should not show again (device bound).
   await expect(page.getByRole("heading", { name: /Simulasi terkunci/i })).toHaveCount(0);
-  await expect(page.getByText("Simulasi CBT", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Daftar soal" })).toBeVisible();
 
   // Visiting dashboard while attempt active must bounce back to the exam.
   await page.goto("/dashboard");
   await expect(page).toHaveURL(examUrl, { timeout: 15_000 });
-  await expect(page.getByText("Simulasi CBT", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Daftar soal" })).toBeVisible();
 
-  // Submit to free the lock.
-  await page.getByRole("button", { name: /Kirim ujian|Kirim seluruh ujian/ }).click();
+  // Submit to free the lock. Early submit lives in the exam menu.
+  await page.getByRole("button", { name: "Menu ujian" }).click();
+  await page.getByRole("button", { name: "Kumpulkan" }).click();
+  await page.getByRole("button", { name: "Lanjutkan" }).click();
   await expect(page).toHaveURL(/\/results\//, { timeout: 20_000 });
 
   await db.delete(users).where(eq(users.email, lockEmail));
@@ -266,7 +269,7 @@ test("exam lock: violation auto-submit at limit", async ({ page }) => {
   // Dedicated low-limit package for auto-submit.
   await startPackageSimulation(page, lockPackageTitle);
   await confirmRulesIfPresent(page);
-  await expect(page.getByText("Simulasi CBT", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Daftar soal" })).toBeVisible();
 
   // Simulate tab hide twice (package violationLimit = 2) → auto-submit.
   for (let i = 0; i < 2; i += 1) {
