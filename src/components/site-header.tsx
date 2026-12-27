@@ -13,21 +13,36 @@ export function SiteHeader({
   logoMediaId?: string | null;
 }) {
   return (
-    <header className="sticky top-0 z-40 border-b border-border/80 bg-background/90 backdrop-blur-md">
+    <header className="sticky top-0 z-40 border-b border-border/70 bg-background/85 backdrop-blur-xl supports-[backdrop-filter]:bg-background/70">
       <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
-        <Link href="/" className="inline-flex min-h-11 items-center gap-2 font-semibold tracking-tight">
+        <Link href="/" className="inline-flex min-h-11 items-center gap-2.5 font-semibold tracking-tight">
           {logoMediaId ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={`/api/media/${logoMediaId}`} alt="" className="h-9 w-9 rounded-xl object-cover" />
+            <img src={`/api/media/${logoMediaId}`} alt="" className="h-9 w-9 rounded-xl object-cover shadow-[var(--shadow-xs)]" />
           ) : (
-            <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-sm font-bold text-primary-foreground">
+            <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-sm font-bold text-primary-foreground shadow-[var(--shadow-xs)]">
               EK
             </span>
           )}
-          <span className="text-base sm:text-lg">{siteName}</span>
+          <span className="max-w-[12rem] truncate text-base sm:max-w-none sm:text-lg">{siteName}</span>
         </Link>
-        <nav aria-label="Navigasi utama" className="flex flex-wrap items-center gap-2 text-sm">
-          {user ? (
+        <nav aria-label="Navigasi utama" className="flex flex-wrap items-center gap-1.5 text-sm sm:gap-2">
+          {!user ? (
+            <>
+              <Link className={buttonClassName({ variant: "ghost", size: "sm", className: "hidden sm:inline-flex" })} href="/#fitur">
+                Fitur
+              </Link>
+              <Link className={buttonClassName({ variant: "ghost", size: "sm", className: "hidden md:inline-flex" })} href="/#cara-kerja">
+                Cara kerja
+              </Link>
+              <Link className={buttonClassName({ variant: "ghost", size: "sm" })} href="/login">
+                Masuk
+              </Link>
+              <Link className={buttonClassName({ variant: "primary", size: "sm" })} href="/register">
+                Daftar
+              </Link>
+            </>
+          ) : (
             <>
               <Link
                 className={buttonClassName({ variant: "ghost", size: "sm" })}
@@ -50,15 +65,6 @@ export function SiteHeader({
                   Keluar
                 </button>
               </form>
-            </>
-          ) : (
-            <>
-              <Link className={buttonClassName({ variant: "ghost", size: "sm" })} href="/login">
-                Masuk
-              </Link>
-              <Link className={buttonClassName({ variant: "primary", size: "sm" })} href="/register">
-                Daftar
-              </Link>
             </>
           )}
         </nav>
