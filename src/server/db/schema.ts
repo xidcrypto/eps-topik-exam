@@ -28,7 +28,10 @@ export const users = mysqlTable("users", {
   active: boolean("active").notNull().default(true),
   createdAt: datetime("created_at", { mode: "date", fsp: 3 }).notNull(),
   updatedAt: datetime("updated_at", { mode: "date", fsp: 3 }).notNull(),
-});
+}, (table) => [
+  index("users_role_created_idx").on(table.role, table.createdAt),
+  index("users_role_active_idx").on(table.role, table.active),
+]);
 
 export const sessions = mysqlTable("sessions", {
   tokenHash: varchar("token_hash", { length: 64 }).primaryKey(),
@@ -70,9 +73,11 @@ export const media = mysqlTable("media", {
   originalName: varchar("original_name", { length: 255 }).notNull(),
   createdBy: varchar("created_by", { length: 36 }).references(() => users.id, { onDelete: "set null" }),
   createdAt: datetime("created_at", { mode: "date", fsp: 3 }).notNull(),
+  deletedAt: datetime("deleted_at", { mode: "date", fsp: 3 }),
 }, (table) => [
   index("media_type_idx").on(table.type),
   index("media_created_by_idx").on(table.createdBy),
+  index("media_deleted_idx").on(table.deletedAt),
 ]);
 
 export const questions = mysqlTable("questions", {
@@ -86,11 +91,41 @@ export const questions = mysqlTable("questions", {
   status: mysqlEnum("status", ["draft", "published"]).notNull().default("draft"),
   createdAt: datetime("created_at", { mode: "date", fsp: 3 }).notNull(),
   updatedAt: datetime("updated_at", { mode: "date", fsp: 3 }).notNull(),
+  deletedAt: datetime("deleted_at", { mode: "date", fsp: 3 }),
 }, (table) => [
   index("questions_category_idx").on(table.categoryId),
   index("questions_status_idx").on(table.status),
   index("questions_image_idx").on(table.imageId),
   index("questions_audio_idx").on(table.audioId),
+  index("questions_deleted_idx").on(table.deletedAt),
+  index("questions_status_deleted_idx").on(table.status, table.deletedAt),
+]);
+
+/** Frozen editor snapshot. Restoring a revision writes a new revision; it does not rewrite history. */
+export type QuestionRevisionSnapshot = {
+  categoryId: string;
+  prompt: string;
+  passage: string | null;
+  explanation: string | null;
+  imageId: string | null;
+  audioId: string | null;
+  status: "draft" | "published";
+  options: Array<{
+    position: number;
+    text: string | null;
+    imageId: string | null;
+    isCorrect: boolean;
+  }>;
+};
+
+export const questionRevisions = mysqlTable("question_revisions", {
+  id: varchar("id", { length: 36 }).primaryKey(),
+  questionId: varchar("question_id", { length: 36 }).notNull().references(() => questions.id, { onDelete: "cascade" }),
+  actorId: varchar("actor_id", { length: 36 }).references(() => users.id, { onDelete: "set null" }),
+  snapshot: json("snapshot").$type<QuestionRevisionSnapshot>().notNull(),
+  createdAt: datetime("created_at", { mode: "date", fsp: 3 }).notNull(),
+}, (table) => [
+  index("question_revisions_question_idx").on(table.questionId, table.createdAt),
 ]);
 
 export const options = mysqlTable("options", {
@@ -114,7 +149,11 @@ export const packages = mysqlTable("packages", {
   status: mysqlEnum("status", ["draft", "published"]).notNull().default("draft"),
   createdAt: datetime("created_at", { mode: "date", fsp: 3 }).notNull(),
   updatedAt: datetime("updated_at", { mode: "date", fsp: 3 }).notNull(),
-}, (table) => [index("packages_status_idx").on(table.status)]);
+  deletedAt: datetime("deleted_at", { mode: "date", fsp: 3 }),
+}, (table) => [
+  index("packages_status_idx").on(table.status),
+  index("packages_deleted_idx").on(table.deletedAt),
+]);
 
 export const packageQuestions = mysqlTable("package_questions", {
   packageId: varchar("package_id", { length: 36 }).notNull().references(() => packages.id, { onDelete: "cascade" }),
@@ -241,6 +280,8 @@ export const attempts = mysqlTable("attempts", {
   index("attempts_status_idx").on(table.status),
   index("attempts_user_status_idx").on(table.userId, table.status),
   index("attempts_started_idx").on(table.startedAt),
+  index("attempts_status_started_idx").on(table.status, table.startedAt),
+  index("attempts_submitted_idx").on(table.submittedAt),
 ]);
 
 export const attemptAnswers = mysqlTable("attempt_answers", {

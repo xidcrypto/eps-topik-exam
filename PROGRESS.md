@@ -1,7 +1,7 @@
 # Progress
-Last updated: 2026-12-27 16:05 UTC
+Last updated: 2026-12-27 16:20 UTC
 Current phase: 13 — Admin SaaS
-Next step: 13.2 Schema: soft delete, question revisions, attempt indexes (migration 0009).
+Next step: 13.3 Grouped admin shell with sticky header, breadcrumbs, notifications, and profile menu.
 
 ## Phases
 - [x] 1 Setup
@@ -46,7 +46,7 @@ Next step: 13.2 Schema: soft delete, question revisions, attempt indexes (migrat
 
 ### Phase 13 — Admin SaaS (section 7C)
 - [x] 13.1 Document requirements in AGENTS.md and PROGRESS.md
-- [ ] 13.2 Schema: soft delete, question revisions, indexes for 100k attempts
+- [x] 13.2 Schema: soft delete, question revisions, indexes for 100k attempts
 - [ ] 13.3 Layout: grouped collapsible sidebar, sticky header, breadcrumbs, notifications, profile, mobile drawer
 - [ ] 13.4 Overview: KPI deltas, sparklines, charts, live exams, attention, date presets
 - [ ] 13.5 Reusable data table: server search/sort/page, column visibility, bulk actions, CSV/XLSX/PDF

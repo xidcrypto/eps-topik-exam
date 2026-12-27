@@ -165,10 +165,11 @@ Rules:
 | `users` | unique email, password_hash, name, role (`member`/`admin`), active |
 | `sessions` | token_hash, user_id, expires_at |
 | `categories` | name, section (`reading`/`listening`) |
-| `media` | type, path, mime, size |
-| `questions` | category_id, prompt, passage, image_id, audio_id, explanation, status |
+| `media` | type, path, mime, size, deleted_at |
+| `questions` | category_id, prompt, passage, image_id, audio_id, explanation, status, deleted_at |
+| `question_revisions` | question_id, actor_id, snapshot JSON, created_at |
 | `options` | question_id, position (1–4), text/image_id, is_correct |
-| `packages` | title, duration and passing config, status |
+| `packages` | title, duration and passing config, status, deleted_at |
 | `package_questions` | package_id, question_id, position |
 | `attempts` | user_id, package_id, mode, status, question snapshot, started_at, section deadlines, scores |
 | `attempt_answers` | attempt_id, question_id, option_id, flagged, audio_plays, updated_at |
