@@ -8,7 +8,7 @@ import { getAttemptForStudent } from "@/server/services/exam";
 
 export const metadata = pageMetadata({
   title: "Hasil ujian",
-  description: "Hasil skor simulasi EPS-TOPIK.",
+  description: "Hasil skor simulasi dan latihan EPS-TOPIK.",
   path: "/results",
   index: false,
 });
@@ -37,15 +37,21 @@ export default async function ResultsPage({ params }: PageProps) {
   }
 
   const scores = attempt.scores;
+  const categoryStats = attempt.categoryStats ?? [];
 
   return (
     <div className="mx-auto w-full max-w-3xl px-4 py-10 sm:px-6">
       <section className="surface-card animate-fade-up space-y-6 p-6 sm:p-8">
         <div className="space-y-3">
-          <Badge tone={scores?.passed ? "success" : "warning"}>
-            {attempt.status === "expired" ? "Waktu habis" : scores?.passed ? "Lulus (latihan)" : "Belum lulus (latihan)"}
-          </Badge>
-          <h1 className="text-3xl font-bold tracking-tight">Hasil simulasi</h1>
+          <div className="flex flex-wrap gap-2">
+            <Badge tone={scores?.passed ? "success" : "warning"}>
+              {attempt.status === "expired" ? "Waktu habis" : scores?.passed ? "Lulus (latihan)" : "Belum lulus (latihan)"}
+            </Badge>
+            <Badge>{attempt.mode === "practice" ? "Latihan" : "Simulasi"}</Badge>
+          </div>
+          <h1 className="text-3xl font-bold tracking-tight">
+            {attempt.mode === "practice" ? "Hasil latihan" : "Hasil simulasi"}
+          </h1>
           <p className="text-muted-foreground">{attempt.packageTitle}</p>
           <p className="text-sm text-muted-foreground">
             Nilai lulus di situs ini hanya untuk latihan. Seleksi EPS-TOPIK resmi juga bergantung pada ranking dan kuota.
@@ -92,12 +98,37 @@ export default async function ResultsPage({ params }: PageProps) {
           <p className="text-muted-foreground">Skor belum tersedia.</p>
         )}
 
+        {categoryStats.length ? (
+          <div className="space-y-3">
+            <h2 className="text-lg font-semibold">Per kategori (sesi ini)</h2>
+            <ul className="space-y-2">
+              {categoryStats.map((row) => (
+                <li key={row.categoryId} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border px-3 py-2 text-sm">
+                  <span>
+                    {row.categoryName}
+                    <span className="text-muted-foreground"> · {sectionName(row.section)}</span>
+                  </span>
+                  <span className="tabular-nums font-medium">
+                    {row.correct}/{row.total} ({Math.round(row.rate * 100)}%)
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+
         <div className="flex flex-wrap gap-3">
           <Link href="/dashboard" className={buttonClassName()}>
             Kembali ke dasbor
           </Link>
           <Link href={`/results/${attemptId}/review`} className={buttonClassName({ variant: "outline" })}>
             Tinjau jawaban
+          </Link>
+          <Link href="/history" className={buttonClassName({ variant: "ghost" })}>
+            Riwayat
+          </Link>
+          <Link href="/practice" className={buttonClassName({ variant: "ghost" })}>
+            Latihan lagi
           </Link>
         </div>
       </section>

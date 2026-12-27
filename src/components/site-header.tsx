@@ -17,6 +17,16 @@ export function SiteHeader({ user }: { user: SessionUser | null }) {
               <Link className={buttonClassName({ variant: "ghost", size: "sm" })} href={user.role === "admin" ? "/admin" : "/dashboard"}>
                 Dasbor
               </Link>
+              {user.role === "student" || user.role === "admin" ? (
+                <>
+                  <Link className={buttonClassName({ variant: "ghost", size: "sm" })} href="/practice">
+                    Latihan
+                  </Link>
+                  <Link className={buttonClassName({ variant: "ghost", size: "sm" })} href="/history">
+                    Riwayat
+                  </Link>
+                </>
+              ) : null}
               <form action={logoutAction}>
                 <button type="submit" className={buttonClassName({ variant: "outline", size: "sm" })}>Keluar</button>
               </form>

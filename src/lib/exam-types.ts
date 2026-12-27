@@ -1,5 +1,5 @@
 import type { PackageConfig } from "@/lib/package-config";
-import type { AttemptScores } from "@/lib/scoring";
+import type { AttemptScores, CategoryStat } from "@/lib/scoring";
 
 export type ClientExamOption = {
   id: string;
@@ -33,8 +33,9 @@ export type ClientExamAnswer = {
 
 export type StudentAttemptView = {
   id: string;
-  packageId: string;
+  packageId: string | null;
   packageTitle: string;
+  sourceCategoryId: string | null;
   mode: "simulation" | "practice";
   status: "in_progress" | "submitted" | "expired";
   config: PackageConfig;
@@ -46,7 +47,19 @@ export type StudentAttemptView = {
   questions: ClientExamQuestion[];
   answers: Record<string, ClientExamAnswer>;
   scores: AttemptScores | null;
+  categoryStats: CategoryStat[] | null;
   startedAt: string;
   submittedAt: string | null;
   maxAudioPlays: number;
+};
+
+export type AttemptHistoryItem = {
+  id: string;
+  packageId: string | null;
+  packageTitle: string;
+  mode: "simulation" | "practice";
+  status: "in_progress" | "submitted" | "expired";
+  scores: AttemptScores | null;
+  startedAt: string;
+  submittedAt: string | null;
 };

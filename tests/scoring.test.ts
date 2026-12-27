@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import { DEFAULT_PACKAGE_CONFIG } from "@/lib/package-config";
 import {
   ANSWER_DEADLINE_TOLERANCE_MS,
+  computeCategoryStats,
   isSectionExpired,
   isWithinAnswerWindow,
+  mergeCategoryStats,
   scoreAttempt,
   toClientQuestions,
   toRevealedQuestions,
@@ -120,5 +122,75 @@ describe("client payload stripping", () => {
     const partial = toRevealedQuestions(full, new Set());
     expect(partial[0]?.explanation).toBeNull();
     expect(partial[0]?.options.every((option) => option.isCorrect === undefined)).toBe(true);
+
+    const lockedOnly = toRevealedQuestions(full, new Set(["q1"]));
+    expect(lockedOnly[0]?.explanation).toBe("비밀 해설");
+    expect(lockedOnly[0]?.options.some((option) => option.isCorrect === true)).toBe(true);
+  });
+});
+
+describe("category stats", () => {
+  const categorySnapshot = [
+    {
+      id: "q1",
+      categoryId: "c-vocab",
+      categoryName: "어휘",
+      section: "reading" as const,
+      options: [
+        { id: "o1", isCorrect: false },
+        { id: "o2", isCorrect: true },
+      ],
+    },
+    {
+      id: "q2",
+      categoryId: "c-vocab",
+      categoryName: "어휘",
+      section: "reading" as const,
+      options: [
+        { id: "p1", isCorrect: true },
+        { id: "p2", isCorrect: false },
+      ],
+    },
+    {
+      id: "q3",
+      categoryId: "c-listen",
+      categoryName: "듣기 기초",
+      section: "listening" as const,
+      options: [
+        { id: "l1", isCorrect: true },
+        { id: "l2", isCorrect: false },
+      ],
+    },
+  ];
+
+  it("computes per-category rates and sorts weakest first", () => {
+    const stats = computeCategoryStats(
+      categorySnapshot,
+      new Map([
+        ["q1", "o2"],
+        ["q2", "p2"],
+        ["q3", "l2"],
+      ]),
+    );
+    expect(stats).toHaveLength(2);
+    expect(stats[0]?.categoryId).toBe("c-listen");
+    expect(stats[0]?.correct).toBe(0);
+    expect(stats[0]?.total).toBe(1);
+    expect(stats[0]?.rate).toBe(0);
+    expect(stats[1]?.categoryId).toBe("c-vocab");
+    expect(stats[1]?.correct).toBe(1);
+    expect(stats[1]?.total).toBe(2);
+    expect(stats[1]?.rate).toBe(0.5);
+  });
+
+  it("merges history rows by weighted totals", () => {
+    const merged = mergeCategoryStats([
+      { categoryId: "c1", categoryName: "A", section: "reading", correct: 1, total: 2, rate: 0.5 },
+      { categoryId: "c1", categoryName: "A", section: "reading", correct: 0, total: 2, rate: 0 },
+      { categoryId: "c2", categoryName: "B", section: "listening", correct: 3, total: 3, rate: 1 },
+    ]);
+    expect(merged.find((row) => row.categoryId === "c1")?.rate).toBe(0.25);
+    expect(merged.find((row) => row.categoryId === "c2")?.rate).toBe(1);
+    expect(merged[0]?.categoryId).toBe("c1");
   });
 });

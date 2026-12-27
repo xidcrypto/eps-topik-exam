@@ -1,11 +1,11 @@
 import Link from "next/link";
-import { StartSimulationForm } from "@/components/exam/start-simulation-form";
+import { StartPackageAttemptForm } from "@/components/exam/start-attempt-form";
 import { Badge } from "@/components/ui/badge";
 import { buttonClassName } from "@/components/ui/button";
 import { pageMetadata } from "@/lib/seo";
 import { requireUser } from "@/server/auth/session";
 import { listPackages } from "@/server/services/content";
-import { listActiveAttemptsForUser } from "@/server/services/exam";
+import { getWeakestCategoriesForUser, listActiveAttemptsForUser, listAttemptHistory } from "@/server/services/exam";
 
 export const metadata = pageMetadata({
   title: "Dasbor",
@@ -16,11 +16,15 @@ export const metadata = pageMetadata({
 
 export default async function DashboardPage() {
   const user = await requireUser();
-  const [published, activeAttempts] = await Promise.all([
+  const [published, activeAttempts, history, weakest] = await Promise.all([
     listPackages({ status: "published" }),
     listActiveAttemptsForUser(user.id),
+    listAttemptHistory(user.id, { pageSize: 5 }),
+    getWeakestCategoriesForUser(user.id, 3),
   ]);
-  const activeByPackage = new Map(activeAttempts.map((row) => [row.packageId, row]));
+  const activeByPackage = new Map(
+    activeAttempts.filter((row) => row.packageId && row.mode === "simulation").map((row) => [row.packageId!, row]),
+  );
 
   return (
     <div className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-6">
@@ -29,11 +33,19 @@ export default async function DashboardPage() {
           <Badge tone="primary">Peserta</Badge>
           <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Selamat datang, {user.name}</h1>
           <p className="text-muted-foreground">Anda masuk sebagai {user.email}.</p>
+          <div className="flex flex-wrap gap-2">
+            <Link href="/practice" className={buttonClassName({ variant: "secondary", size: "sm" })}>
+              Mode latihan
+            </Link>
+            <Link href="/history" className={buttonClassName({ variant: "outline", size: "sm" })}>
+              Riwayat & kelemahan
+            </Link>
+          </div>
         </div>
 
         {activeAttempts.length ? (
           <div className="surface-card space-y-4 p-6">
-            <h2 className="text-xl font-semibold">Lanjutkan ujian</h2>
+            <h2 className="text-xl font-semibold">Lanjutkan sesi</h2>
             <ul className="space-y-3">
               {activeAttempts.map((row) => (
                 <li key={row.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border p-4">
@@ -53,8 +65,29 @@ export default async function DashboardPage() {
           </div>
         ) : null}
 
+        {weakest.length ? (
+          <div className="surface-card space-y-3 p-6">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-xl font-semibold">Fokus latihan</h2>
+              <Link href="/history" className="text-sm font-medium text-primary underline-offset-4 hover:underline">
+                Lihat semua
+              </Link>
+            </div>
+            <ul className="grid gap-2 sm:grid-cols-3">
+              {weakest.map((row) => (
+                <li key={row.categoryId} className="rounded-xl border border-border p-3 text-sm">
+                  <p className="font-semibold">{row.categoryName}</p>
+                  <p className="mt-1 text-muted-foreground">
+                    {row.correct}/{row.total} benar ({Math.round(row.rate * 100)}%)
+                  </p>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+
         <div className="surface-card p-6">
-          <h2 className="text-xl font-semibold">Paket tersedia</h2>
+          <h2 className="text-xl font-semibold">Paket simulasi</h2>
           <p className="mt-2 text-sm text-muted-foreground">
             Mode simulasi memakai batas waktu server per bagian. Nilai lulus di sini hanya untuk latihan; seleksi resmi juga bergantung ranking dan kuota.
           </p>
@@ -79,14 +112,20 @@ export default async function DashboardPage() {
                     {pack.description ? (
                       <p className="mt-2 text-sm text-muted-foreground whitespace-pre-wrap">{pack.description}</p>
                     ) : null}
-                    <div className="mt-4">
+                    <div className="mt-4 flex flex-wrap gap-2">
                       {active ? (
                         <Link href={`/exam/${active.id}`} className={buttonClassName({ variant: "secondary" })}>
                           Lanjutkan simulasi
                         </Link>
                       ) : (
-                        <StartSimulationForm packageId={pack.id} />
+                        <StartPackageAttemptForm packageId={pack.id} mode="simulation" label="Mulai simulasi" />
                       )}
+                      <StartPackageAttemptForm
+                        packageId={pack.id}
+                        mode="practice"
+                        label="Latihan paket"
+                        variant="outline"
+                      />
                     </div>
                   </li>
                 );
@@ -94,6 +133,30 @@ export default async function DashboardPage() {
             </ul>
           )}
         </div>
+
+        {history.rows.length ? (
+          <div className="surface-card space-y-3 p-6">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-xl font-semibold">Riwayat terbaru</h2>
+              <Link href="/history" className="text-sm font-medium text-primary underline-offset-4 hover:underline">
+                Semua riwayat
+              </Link>
+            </div>
+            <ul className="space-y-2">
+              {history.rows.map((row) => (
+                <li key={row.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border px-3 py-2 text-sm">
+                  <span>
+                    {row.packageTitle}
+                    {row.scores ? ` · ${row.scores.total}/${row.scores.maxTotal}` : ""}
+                  </span>
+                  <Link href={`/results/${row.id}`} className="font-medium text-primary underline-offset-4 hover:underline">
+                    Hasil
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
 
         {user.role === "admin" ? (
           <Link href="/admin" className={buttonClassName({ variant: "outline" })}>

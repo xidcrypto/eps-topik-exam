@@ -4,7 +4,7 @@ An independent EPS-TOPIK practice website for Indonesian workers. UI text is Ind
 
 ## Current scope
 
-Phases 1–4 provide the application shell, authentication, admin content management, sample packages, responsive UI/SEO, and the **simulation exam engine** (server timers, autosave, integrity rules, scoring, resume). Practice mode polish and full history analytics are Phase 5. See `PROGRESS.md` for verified status and the next task.
+Phases 1–5 provide the application shell, authentication, admin content, sample packages, responsive UI/SEO, the **simulation exam engine**, **practice mode** (package or category, lock + instant explanation), **history**, and **weakest-category** insights. Admin reporting is Phase 6. See `PROGRESS.md` for verified status and the next task.
 
 ## Requirements
 
@@ -67,15 +67,29 @@ pnpm registration:close
 
 Closed registration hides the form and is also enforced in the register Server Action. Opening registration does not create accounts by itself.
 
-## Student simulation exam
+## Student simulation, practice, and history
 
-Published packages appear on `/dashboard`. **Mulai simulasi** starts (or resumes) a timed attempt:
+Published packages appear on `/dashboard`.
+
+**Simulasi** (timed CBT-like):
 
 - Server owns section deadlines; the browser timer is display-only.
 - Answers autosave; “ragu” flags are supported; late writes past the deadline (+5 s tolerance) are rejected.
 - Answer keys and explanations are never sent while the attempt is in progress.
 - Submit is idempotent; results open at `/results/[attemptId]` with review at `/results/[attemptId]/review`.
-- Students can only open their own attempts. Audio plays are counted on the server (max 3 per question).
+
+**Latihan** (`/practice`):
+
+- Start by category or by package without timers.
+- Choosing an answer locks that question and returns explanation + correctness only for that item.
+- Unanswered items still hide keys until locked or the session is submitted.
+
+**Riwayat** (`/history`):
+
+- Finished attempts with filters and pagination.
+- Weakest categories across recent finished sessions (also summarized on the dashboard and per-result page).
+
+Students can only open their own attempts. Audio plays are counted on the server (max 3 per question).
 
 ## Admin content
 

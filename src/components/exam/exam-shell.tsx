@@ -12,6 +12,12 @@ import { Badge } from "@/components/ui/badge";
 import { Button, buttonClassName } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
+type LocalFeedback = {
+  isCorrect: boolean;
+  explanation: string | null;
+  correctOptionId: string | null;
+};
+
 function formatMs(ms: number) {
   const total = Math.max(0, Math.floor(ms / 1000));
   const m = Math.floor(total / 60);
@@ -28,10 +34,15 @@ function sectionLabel(section: string) {
  * so local answer drafts reset cleanly without effect-driven setState.
  */
 export function ExamShell({ initial }: { initial: StudentAttemptView }) {
+  const isPractice = initial.mode === "practice";
   const [localAnswers, setLocalAnswers] = useState<Record<string, ClientExamAnswer>>({});
+  const [localQuestions, setLocalQuestions] = useState<Record<string, ClientExamQuestion>>({});
+  const [localFeedback, setLocalFeedback] = useState<Record<string, LocalFeedback>>({});
   const [currentId, setCurrentId] = useState(() => {
     const sectionQuestions = initial.questions.filter((q) =>
-      initial.status === "in_progress" && initial.currentSection ? q.section === initial.currentSection : true,
+      !isPractice && initial.status === "in_progress" && initial.currentSection
+        ? q.section === initial.currentSection
+        : true,
     );
     return sectionQuestions[0]?.id ?? initial.questions[0]?.id ?? "";
   });
@@ -46,18 +57,32 @@ export function ExamShell({ initial }: { initial: StudentAttemptView }) {
     [initial.answers, localAnswers],
   );
 
+  const questions = useMemo(
+    () => initial.questions.map((q) => localQuestions[q.id] ?? q),
+    [initial.questions, localQuestions],
+  );
+
   const sectionQuestions = useMemo(() => {
-    if (initial.status !== "in_progress" || !initial.currentSection) return initial.questions;
-    return initial.questions.filter((q) => q.section === initial.currentSection);
-  }, [initial]);
+    if (isPractice || initial.status !== "in_progress" || !initial.currentSection) return questions;
+    return questions.filter((q) => q.section === initial.currentSection);
+  }, [initial, isPractice, questions]);
 
   const current = sectionQuestions.find((q) => q.id === currentId) ?? sectionQuestions[0];
   const currentAnswer = current ? answers[current.id] : undefined;
+  const currentFeedback = current
+    ? localFeedback[current.id] ??
+      (currentAnswer?.locked
+        ? {
+            isCorrect: Boolean(current.options.find((o) => o.isCorrect && o.id === currentAnswer.optionId)),
+            explanation: current.explanation ?? null,
+            correctOptionId: current.options.find((o) => o.isCorrect)?.id ?? null,
+          }
+        : null)
+    : null;
 
-  // Browser timer is display-only: mutate the timer DOM node from the server deadline.
   useEffect(() => {
     const el = timerRef.current;
-    if (!el || !initial.sectionDeadline || initial.status !== "in_progress") {
+    if (!el || !initial.sectionDeadline || initial.status !== "in_progress" || isPractice) {
       return;
     }
 
@@ -78,7 +103,7 @@ export function ExamShell({ initial }: { initial: StudentAttemptView }) {
     tick();
     const id = window.setInterval(tick, 250);
     return () => window.clearInterval(id);
-  }, [initial.sectionDeadline, initial.serverNow, initial.status, initial.mode]);
+  }, [initial.sectionDeadline, initial.serverNow, initial.status, initial.mode, isPractice]);
 
   const persist = useCallback(
     async (patch: { questionId: string; optionId?: string | null; flagged?: boolean }) => {
@@ -92,7 +117,7 @@ export function ExamShell({ initial }: { initial: StudentAttemptView }) {
         setSaveMessage(result.message ?? "Gagal menyimpan.");
         return false;
       }
-      setSaveMessage("Tersimpan");
+      setSaveMessage(result.locked ? "Jawaban dikunci" : "Tersimpan");
       setLocalAnswers((prev) => {
         const base = prev[patch.questionId] ?? initial.answers[patch.questionId];
         return {
@@ -101,17 +126,39 @@ export function ExamShell({ initial }: { initial: StudentAttemptView }) {
             optionId: patch.optionId === undefined ? base?.optionId ?? null : patch.optionId,
             flagged: patch.flagged === undefined ? base?.flagged ?? false : patch.flagged,
             audioPlays: base?.audioPlays ?? 0,
-            locked: base?.locked ?? false,
+            locked: result.locked ?? base?.locked ?? false,
             updatedAt: result.updatedAt ?? new Date().toISOString(),
           },
         };
       });
+      if (result.feedback) {
+        setLocalFeedback((prev) => ({
+          ...prev,
+          [patch.questionId]: result.feedback!,
+        }));
+        setLocalQuestions((prev) => {
+          const base = prev[patch.questionId] ?? initial.questions.find((q) => q.id === patch.questionId);
+          if (!base) return prev;
+          return {
+            ...prev,
+            [patch.questionId]: {
+              ...base,
+              explanation: result.feedback!.explanation,
+              options: base.options.map((option) => ({
+                ...option,
+                isCorrect: option.id === result.feedback!.correctOptionId,
+              })),
+            },
+          };
+        });
+      }
       return true;
     },
-    [initial.id, initial.answers],
+    [initial.id, initial.answers, initial.questions],
   );
 
   const onSelectOption = (question: ClientExamQuestion, optionId: string) => {
+    if (answers[question.id]?.locked) return;
     setLocalAnswers((prev) => {
       const base = prev[question.id] ?? initial.answers[question.id];
       return {
@@ -131,6 +178,7 @@ export function ExamShell({ initial }: { initial: StudentAttemptView }) {
   };
 
   const onToggleFlag = (questionId: string) => {
+    if (answers[questionId]?.locked && isPractice) return;
     const next = !(answers[questionId]?.flagged ?? false);
     setLocalAnswers((prev) => {
       const base = prev[questionId] ?? initial.answers[questionId];
@@ -182,6 +230,7 @@ export function ExamShell({ initial }: { initial: StudentAttemptView }) {
   const answeredInSection = sectionQuestions.filter((q) => answers[q.id]?.optionId).length;
   const flaggedInSection = sectionQuestions.filter((q) => answers[q.id]?.flagged).length;
   const isLastSection =
+    !isPractice &&
     initial.currentSection != null &&
     initial.sectionOrder[initial.sectionOrder.length - 1] === initial.currentSection;
 
@@ -200,11 +249,11 @@ export function ExamShell({ initial }: { initial: StudentAttemptView }) {
       <aside className="order-2 space-y-4 lg:order-1 lg:w-64 lg:shrink-0">
         <div className="surface-card space-y-3 p-4">
           <div className="flex flex-wrap items-center gap-2">
-            <Badge tone="primary">Simulasi</Badge>
-            {initial.currentSection ? <Badge>{sectionLabel(initial.currentSection)}</Badge> : null}
+            <Badge tone="primary">{isPractice ? "Latihan" : "Simulasi"}</Badge>
+            {!isPractice && initial.currentSection ? <Badge>{sectionLabel(initial.currentSection)}</Badge> : null}
           </div>
           <p className="text-sm font-semibold leading-snug">{initial.packageTitle}</p>
-          {initial.sectionDeadline && initial.status === "in_progress" ? (
+          {!isPractice && initial.sectionDeadline && initial.status === "in_progress" ? (
             <p
               ref={timerRef}
               className="font-mono text-2xl font-bold tabular-nums text-foreground"
@@ -213,11 +262,15 @@ export function ExamShell({ initial }: { initial: StudentAttemptView }) {
               …
             </p>
           ) : (
-            <p className="text-sm text-muted-foreground">Tanpa batas waktu bagian</p>
+            <p className="text-sm text-muted-foreground">
+              {isPractice ? "Tanpa batas waktu · pembahasan setelah menjawab" : "Tanpa batas waktu bagian"}
+            </p>
           )}
-          <p className="text-xs text-muted-foreground">
-            Timer tampilan saja. Batas waktu dihitung di server.
-          </p>
+          {!isPractice ? (
+            <p className="text-xs text-muted-foreground">
+              Timer tampilan saja. Batas waktu dihitung di server.
+            </p>
+          ) : null}
           <p className="text-sm text-muted-foreground">
             Dijawab {answeredInSection}/{sectionQuestions.length}
             {flaggedInSection ? ` · ragu ${flaggedInSection}` : ""}
@@ -242,7 +295,8 @@ export function ExamShell({ initial }: { initial: StudentAttemptView }) {
                   className={cn(
                     "min-h-11 rounded-lg border text-sm font-semibold transition",
                     active && "border-primary bg-primary text-primary-foreground",
-                    !active && answer?.optionId && "border-success/40 bg-success/10 text-success",
+                    !active && answer?.locked && answer.optionId && "border-success/40 bg-success/10 text-success",
+                    !active && answer?.optionId && !answer.locked && "border-success/40 bg-success/10 text-success",
                     !active && answer?.flagged && !answer.optionId && "border-warning/50 bg-warning/10 text-warning",
                     !active && !answer?.optionId && !answer?.flagged && "border-border bg-card hover:bg-muted",
                   )}
@@ -258,7 +312,7 @@ export function ExamShell({ initial }: { initial: StudentAttemptView }) {
         </nav>
 
         <div className="surface-card space-y-3 p-4">
-          {!isLastSection ? (
+          {!isPractice && !isLastSection ? (
             <form action={completeSectionAction}>
               <input type="hidden" name="attemptId" value={initial.id} />
               <Button type="submit" variant="secondary" className="w-full" disabled={pending}>
@@ -269,14 +323,14 @@ export function ExamShell({ initial }: { initial: StudentAttemptView }) {
           <form
             action={submitAttemptAction}
             onSubmit={(event) => {
-              if (!window.confirm("Kirim seluruh ujian sekarang? Jawaban tidak dapat diubah setelah dikirim.")) {
+              if (!window.confirm("Kirim seluruh sesi sekarang? Jawaban tidak dapat diubah setelah dikirim.")) {
                 event.preventDefault();
               }
             }}
           >
             <input type="hidden" name="attemptId" value={initial.id} />
             <Button type="submit" className="w-full" disabled={pending}>
-              {isLastSection ? "Kirim ujian" : "Kirim seluruh ujian"}
+              {isPractice ? "Selesai & lihat skor" : isLastSection ? "Kirim ujian" : "Kirim seluruh ujian"}
             </Button>
           </form>
         </div>
@@ -301,6 +355,7 @@ export function ExamShell({ initial }: { initial: StudentAttemptView }) {
               })}
               onClick={() => onToggleFlag(current.id)}
               aria-pressed={currentAnswer?.flagged ?? false}
+              disabled={Boolean(currentAnswer?.locked && isPractice)}
             >
               {currentAnswer?.flagged ? "Ragu ✓" : "Tandai ragu"}
             </button>
@@ -336,17 +391,23 @@ export function ExamShell({ initial }: { initial: StudentAttemptView }) {
 
           <p className="text-base leading-relaxed whitespace-pre-wrap sm:text-lg">{current.prompt}</p>
 
-          <fieldset className="space-y-3">
+          <fieldset className="space-y-3" disabled={Boolean(currentAnswer?.locked)}>
             <legend className="sr-only">Pilihan jawaban</legend>
             {current.options.map((option, index) => {
               const selected = currentAnswer?.optionId === option.id;
               const label = String.fromCharCode(65 + index);
+              const showKey = currentAnswer?.locked && option.isCorrect;
+              const showWrong = currentAnswer?.locked && selected && option.isCorrect === false;
               return (
                 <label
                   key={option.id}
                   className={cn(
                     "flex min-h-14 cursor-pointer items-start gap-3 rounded-xl border p-4 transition",
-                    selected ? "border-primary bg-primary/10" : "border-border hover:bg-muted/50",
+                    selected && !currentAnswer?.locked && "border-primary bg-primary/10",
+                    showKey && "border-success/50 bg-success/10",
+                    showWrong && "border-destructive/40 bg-destructive/10",
+                    !selected && !showKey && "border-border hover:bg-muted/50",
+                    currentAnswer?.locked && "cursor-default",
                   )}
                 >
                   <input
@@ -354,11 +415,14 @@ export function ExamShell({ initial }: { initial: StudentAttemptView }) {
                     className="mt-1 h-5 w-5 accent-[var(--primary)]"
                     name={`q-${current.id}`}
                     checked={selected}
+                    disabled={Boolean(currentAnswer?.locked)}
                     onChange={() => onSelectOption(current, option.id)}
                   />
                   <span className="font-semibold text-primary">{label}.</span>
                   <span className="flex-1 whitespace-pre-wrap">
                     {option.text}
+                    {showKey ? " · kunci" : ""}
+                    {showWrong ? " · jawaban Anda" : ""}
                     {option.imageId ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img
@@ -372,6 +436,26 @@ export function ExamShell({ initial }: { initial: StudentAttemptView }) {
               );
             })}
           </fieldset>
+
+          {currentFeedback && currentAnswer?.locked ? (
+            <div
+              className={cn(
+                "rounded-xl border p-4 text-sm",
+                currentFeedback.isCorrect ? "border-success/40 bg-success/10" : "border-warning/40 bg-warning/10",
+              )}
+              role="status"
+            >
+              <p className="font-semibold">
+                {currentFeedback.isCorrect ? "Benar" : "Belum tepat"}
+              </p>
+              {currentFeedback.explanation ? (
+                <p className="mt-2 whitespace-pre-wrap text-muted-foreground">
+                  <span className="font-medium text-foreground">Pembahasan: </span>
+                  {currentFeedback.explanation}
+                </p>
+              ) : null}
+            </div>
+          ) : null}
 
           <div className="flex flex-wrap gap-2 pt-2">
             <Button

@@ -7,6 +7,7 @@ import {
   audioPlaySchema,
   saveAnswerSchema,
   startAttemptSchema,
+  startCategoryPracticeSchema,
   type SaveAnswerState,
   type StartAttemptState,
 } from "@/lib/validation/exam";
@@ -17,6 +18,7 @@ import {
   recordAudioPlay,
   saveAnswer,
   startAttempt,
+  startCategoryPractice,
   submitAttempt,
 } from "@/server/services/exam";
 
@@ -55,6 +57,35 @@ export async function startSimulationAction(
     return { message: "Gagal memulai ujian. Coba lagi." };
   }
   revalidatePath("/dashboard");
+  revalidatePath("/practice");
+  revalidatePath("/history");
+  redirect(`/exam/${attemptId}`);
+}
+
+export async function startCategoryPracticeAction(
+  _prev: StartAttemptState,
+  formData: FormData,
+): Promise<StartAttemptState> {
+  let attemptId: string | undefined;
+  try {
+    const user = await guardStudentMutation();
+    const parsed = startCategoryPracticeSchema.safeParse({
+      categoryId: formString(formData, "categoryId"),
+    });
+    if (!parsed.success) {
+      return { message: parsed.error.issues[0]?.message ?? "Data tidak valid." };
+    }
+    const result = await startCategoryPractice({
+      userId: user.id,
+      categoryId: parsed.data.categoryId,
+    });
+    if (!result.ok) return { message: result.message };
+    attemptId = result.attemptId;
+  } catch {
+    return { message: "Gagal memulai latihan. Coba lagi." };
+  }
+  revalidatePath("/dashboard");
+  revalidatePath("/practice");
   redirect(`/exam/${attemptId}`);
 }
 
@@ -76,7 +107,12 @@ export async function saveAnswerAction(input: {
       flagged: parsed.data.flagged,
     });
     if (!result.ok) return { ok: false, message: result.message };
-    return { ok: true, updatedAt: result.updatedAt };
+    return {
+      ok: true,
+      updatedAt: result.updatedAt,
+      locked: result.locked,
+      feedback: result.feedback,
+    };
   } catch {
     return { ok: false, message: "Gagal menyimpan jawaban." };
   }
@@ -114,6 +150,7 @@ export async function completeSectionAction(formData: FormData): Promise<void> {
   revalidatePath(`/exam/${parsed.data.attemptId}`);
   if (result.status !== "in_progress") {
     revalidatePath("/dashboard");
+    revalidatePath("/history");
     redirect(`/results/${parsed.data.attemptId}`);
   }
   redirect(`/exam/${parsed.data.attemptId}`);
@@ -130,5 +167,6 @@ export async function submitAttemptAction(formData: FormData): Promise<void> {
   if (!result.ok) throw new Error(result.message);
   revalidatePath(`/exam/${parsed.data.attemptId}`);
   revalidatePath("/dashboard");
+  revalidatePath("/history");
   redirect(`/results/${parsed.data.attemptId}`);
 }

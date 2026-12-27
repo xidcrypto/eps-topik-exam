@@ -7,6 +7,10 @@ export const startAttemptSchema = z.object({
   mode: attemptModeSchema.default("simulation"),
 });
 
+export const startCategoryPracticeSchema = z.object({
+  categoryId: z.string().uuid("Kategori tidak valid."),
+});
+
 export const saveAnswerSchema = z.object({
   attemptId: z.string().uuid(),
   questionId: z.string().uuid(),
@@ -33,4 +37,11 @@ export type SaveAnswerState = {
   message?: string;
   updatedAt?: string;
   audioPlays?: number;
+  locked?: boolean;
+  /** Practice-only feedback after the answer is locked. */
+  feedback?: {
+    isCorrect: boolean;
+    explanation: string | null;
+    correctOptionId: string | null;
+  };
 };

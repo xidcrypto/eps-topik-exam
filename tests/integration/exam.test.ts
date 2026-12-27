@@ -17,8 +17,11 @@ import {
 import {
   getAttemptForStudent,
   getAttemptRecord,
+  getWeakestCategoriesForUser,
+  listAttemptHistory,
   saveAnswer,
   startAttempt,
+  startCategoryPractice,
   submitAttempt,
 } from "@/server/services/exam";
 
@@ -240,5 +243,60 @@ describe("exam engine with MySQL", () => {
     expect(finished.attempt.status).toBe("submitted");
     expect(finished.attempt.questions[0]).toHaveProperty("explanation");
     expect(finished.attempt.questions[0]?.options.some((option) => option.isCorrect === true)).toBe(true);
+    expect(finished.attempt.categoryStats?.some((row) => row.categoryId === categoryId)).toBe(true);
+
+    const history = await listAttemptHistory(userId, { mode: "simulation" });
+    expect(history.rows.some((row) => row.id === attemptId)).toBe(true);
+
+    const weakest = await getWeakestCategoriesForUser(userId);
+    expect(weakest.some((row) => row.categoryId === categoryId)).toBe(true);
+  });
+
+  it("locks practice answers and reveals explanation only for the locked question", async () => {
+    const started = await startCategoryPractice({ userId, categoryId });
+    expect(started.ok).toBe(true);
+    if (!started.ok) throw new Error("category practice start failed");
+
+    const before = await getAttemptForStudent(started.attemptId, userId);
+    expect(before.ok).toBe(true);
+    if (!before.ok) throw new Error("practice view failed");
+    expect(before.attempt.mode).toBe("practice");
+    expect(before.attempt.packageId).toBeNull();
+    expect(before.attempt.sectionDeadline).toBeNull();
+    expect(JSON.stringify(before.attempt)).not.toContain("rahasia");
+    expect(JSON.stringify(before.attempt)).not.toContain('"isCorrect":true');
+
+    const locked = await saveAnswer({
+      attemptId: started.attemptId,
+      userId,
+      questionId: questionIds[0]!,
+      optionId: optionIds[0]![1],
+    });
+    expect(locked.ok).toBe(true);
+    if (!locked.ok) throw new Error("practice save failed");
+    expect(locked.locked).toBe(true);
+    expect(locked.feedback?.isCorrect).toBe(true);
+    expect(locked.feedback?.explanation).toContain("rahasia");
+
+    const mid = await getAttemptForStudent(started.attemptId, userId);
+    expect(mid.ok).toBe(true);
+    if (!mid.ok) throw new Error("mid practice view failed");
+    const lockedQuestion = mid.attempt.questions.find((q) => q.id === questionIds[0]);
+    const unlockedQuestion = mid.attempt.questions.find((q) => q.id === questionIds[1]);
+    expect(lockedQuestion?.explanation).toContain("rahasia");
+    expect(lockedQuestion?.options.some((option) => option.isCorrect === true)).toBe(true);
+    expect(unlockedQuestion?.explanation ?? null).toBeNull();
+    expect(unlockedQuestion?.options.every((option) => option.isCorrect === undefined)).toBe(true);
+
+    const relock = await saveAnswer({
+      attemptId: started.attemptId,
+      userId,
+      questionId: questionIds[0]!,
+      optionId: optionIds[0]![0],
+    });
+    expect(relock.ok).toBe(false);
+
+    const submitted = await submitAttempt({ attemptId: started.attemptId, userId });
+    expect(submitted.ok).toBe(true);
   });
 });

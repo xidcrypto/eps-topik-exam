@@ -1,17 +1,20 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
-import { and, asc, desc, eq, inArray } from "drizzle-orm";
-import type { PackageConfig } from "@/lib/package-config";
-import type { StudentAttemptView } from "@/lib/exam-types";
+import { and, asc, count, desc, eq, inArray, isNotNull, ne, sql } from "drizzle-orm";
+import { DEFAULT_PACKAGE_CONFIG, type PackageConfig } from "@/lib/package-config";
+import type { AttemptHistoryItem, StudentAttemptView } from "@/lib/exam-types";
 import {
   ANSWER_DEADLINE_TOLERANCE_MS,
   MAX_AUDIO_PLAYS_PER_QUESTION,
   addMinutes,
+  computeCategoryStats,
   isSectionExpired,
   isWithinAnswerWindow,
+  mergeCategoryStats,
   scoreAttempt,
   toClientQuestions,
   toRevealedQuestions,
+  type CategoryStat,
 } from "@/lib/scoring";
 import { db } from "@/server/db";
 import {
@@ -27,7 +30,7 @@ import {
   type AttemptSnapshotQuestion,
 } from "@/server/db/schema";
 
-export type { StudentAttemptView } from "@/lib/exam-types";
+export type { StudentAttemptView, AttemptHistoryItem } from "@/lib/exam-types";
 
 type Section = "reading" | "listening";
 
@@ -101,20 +104,78 @@ async function loadPublishedPackageQuestions(packageId: string) {
   return { pack, snapshot: sortSnapshot(snapshot) };
 }
 
-function validateSnapshotForConfig(snapshot: AttemptSnapshotQuestion[], config: PackageConfig) {
-  if (!snapshot.length) return "Paket tidak memiliki soal terbit.";
+function validateSnapshotQuestions(snapshot: AttemptSnapshotQuestion[]) {
+  if (!snapshot.length) return "Tidak ada soal terbit untuk sesi ini.";
   for (const question of snapshot) {
     if (question.options.length !== 4) return "Setiap soal harus punya 4 pilihan.";
     if (question.options.filter((option) => option.isCorrect).length !== 1) {
       return "Setiap soal harus punya tepat satu jawaban benar.";
     }
   }
+  return null;
+}
+
+function validateSnapshotForConfig(snapshot: AttemptSnapshotQuestion[], config: PackageConfig) {
+  const base = validateSnapshotQuestions(snapshot);
+  if (base) return base;
   for (const section of config.sectionOrder) {
     if (!snapshot.some((question) => question.section === section)) {
       return `Paket membutuhkan soal terbit untuk bagian ${section}.`;
     }
   }
   return null;
+}
+
+async function buildSnapshotFromQuestionIds(
+  rows: Array<{
+    questionId: string;
+    position: number;
+    prompt: string;
+    passage: string | null;
+    explanation: string | null;
+    imageId: string | null;
+    audioId: string | null;
+    categoryId: string;
+    categoryName: string;
+    section: Section;
+  }>,
+) {
+  if (!rows.length) return [] as AttemptSnapshotQuestion[];
+  const optionRows = await db
+    .select()
+    .from(options)
+    .where(inArray(options.questionId, rows.map((row) => row.questionId)))
+    .orderBy(asc(options.position));
+  const optionsByQuestion = new Map<string, typeof optionRows>();
+  for (const option of optionRows) {
+    const list = optionsByQuestion.get(option.questionId) ?? [];
+    list.push(option);
+    optionsByQuestion.set(option.questionId, list);
+  }
+  return sortSnapshot(
+    rows.map((row) => {
+      const opts = optionsByQuestion.get(row.questionId) ?? [];
+      return {
+        id: row.questionId,
+        position: row.position,
+        section: row.section,
+        categoryId: row.categoryId,
+        categoryName: row.categoryName,
+        prompt: row.prompt,
+        passage: row.passage,
+        imageId: row.imageId,
+        audioId: row.audioId,
+        explanation: row.explanation,
+        options: opts.map((option) => ({
+          id: option.id,
+          position: option.position,
+          text: option.text,
+          imageId: option.imageId,
+          isCorrect: option.isCorrect,
+        })),
+      };
+    }),
+  );
 }
 
 function deadlineForSection(config: PackageConfig, section: Section, startedAt: Date) {
@@ -205,18 +266,26 @@ async function syncAttemptProgress(attempt: typeof attempts.$inferSelect, now = 
   return current;
 }
 
-export async function findActiveAttempt(userId: string, packageId?: string, mode: "simulation" | "practice" = "simulation") {
+export async function findActiveAttempt(input: {
+  userId: string;
+  mode?: "simulation" | "practice";
+  packageId?: string | null;
+  sourceCategoryId?: string | null;
+}) {
+  const mode = input.mode ?? "simulation";
   const conditions = [
-    eq(attempts.userId, userId),
+    eq(attempts.userId, input.userId),
     eq(attempts.status, "in_progress"),
     eq(attempts.mode, mode),
   ];
-  if (packageId) conditions.push(eq(attempts.packageId, packageId));
+  if (input.packageId) conditions.push(eq(attempts.packageId, input.packageId));
+  if (input.sourceCategoryId) conditions.push(eq(attempts.sourceCategoryId, input.sourceCategoryId));
   const [row] = await db
     .select({
       id: attempts.id,
       packageId: attempts.packageId,
       packageTitle: attempts.packageTitle,
+      sourceCategoryId: attempts.sourceCategoryId,
       mode: attempts.mode,
       status: attempts.status,
       currentSection: attempts.currentSection,
@@ -236,6 +305,7 @@ export async function listActiveAttemptsForUser(userId: string) {
       id: attempts.id,
       packageId: attempts.packageId,
       packageTitle: attempts.packageTitle,
+      sourceCategoryId: attempts.sourceCategoryId,
       mode: attempts.mode,
       status: attempts.status,
       currentSection: attempts.currentSection,
@@ -252,7 +322,7 @@ export async function startAttempt(input: {
   mode?: "simulation" | "practice";
 }): Promise<{ ok: true; attemptId: string; resumed: boolean } | { ok: false; message: string }> {
   const mode = input.mode ?? "simulation";
-  const existing = await findActiveAttempt(input.userId, input.packageId, mode);
+  const existing = await findActiveAttempt({ userId: input.userId, packageId: input.packageId, mode });
   if (existing) {
     return { ok: true, attemptId: existing.id, resumed: true };
   }
@@ -279,14 +349,96 @@ export async function startAttempt(input: {
     id,
     userId: input.userId,
     packageId: pack.id,
-    packageTitle: pack.title,
+    packageTitle: mode === "practice" ? `${pack.title} (latihan)` : pack.title,
+    sourceCategoryId: null,
     mode,
     status: "in_progress",
     config,
     snapshot,
-    currentSection: firstSection,
-    sectionStartedAt: now,
+    // Practice: free navigation across sections; simulation: timed first section.
+    currentSection: mode === "simulation" ? firstSection : null,
+    sectionStartedAt: mode === "simulation" ? now : null,
     sectionDeadlines,
+    scores: null,
+    startedAt: now,
+    submittedAt: null,
+    createdAt: now,
+    updatedAt: now,
+  });
+
+  return { ok: true, attemptId: id, resumed: false };
+}
+
+export async function startCategoryPractice(input: {
+  userId: string;
+  categoryId: string;
+}): Promise<{ ok: true; attemptId: string; resumed: boolean } | { ok: false; message: string }> {
+  const existing = await findActiveAttempt({
+    userId: input.userId,
+    mode: "practice",
+    sourceCategoryId: input.categoryId,
+  });
+  if (existing) return { ok: true, attemptId: existing.id, resumed: true };
+
+  const [category] = await db.select().from(categories).where(eq(categories.id, input.categoryId));
+  if (!category) return { ok: false, message: "Kategori tidak ditemukan." };
+
+  const published = await db
+    .select({
+      questionId: questions.id,
+      prompt: questions.prompt,
+      passage: questions.passage,
+      explanation: questions.explanation,
+      imageId: questions.imageId,
+      audioId: questions.audioId,
+      categoryId: categories.id,
+      categoryName: categories.name,
+      section: categories.section,
+      createdAt: questions.createdAt,
+    })
+    .from(questions)
+    .innerJoin(categories, eq(categories.id, questions.categoryId))
+    .where(and(eq(questions.categoryId, input.categoryId), eq(questions.status, "published")))
+    .orderBy(asc(questions.createdAt))
+    .limit(40);
+
+  const snapshot = await buildSnapshotFromQuestionIds(
+    published.map((row, index) => ({
+      questionId: row.questionId,
+      position: index + 1,
+      prompt: row.prompt,
+      passage: row.passage,
+      explanation: row.explanation,
+      imageId: row.imageId,
+      audioId: row.audioId,
+      categoryId: row.categoryId,
+      categoryName: row.categoryName,
+      section: row.section,
+    })),
+  );
+
+  const invalid = validateSnapshotQuestions(snapshot);
+  if (invalid) return { ok: false, message: invalid };
+
+  const config: PackageConfig = {
+    ...DEFAULT_PACKAGE_CONFIG,
+    sectionOrder: [category.section],
+  };
+  const now = new Date();
+  const id = randomUUID();
+  await db.insert(attempts).values({
+    id,
+    userId: input.userId,
+    packageId: null,
+    packageTitle: `Latihan: ${category.name}`,
+    sourceCategoryId: category.id,
+    mode: "practice",
+    status: "in_progress",
+    config,
+    snapshot,
+    currentSection: null,
+    sectionStartedAt: null,
+    sectionDeadlines: {},
     scores: null,
     startedAt: now,
     submittedAt: null,
@@ -332,27 +484,42 @@ export async function getAttemptForStudent(
   const answerRows = await loadAnswers(synced.id);
 
   const finished = synced.status !== "in_progress";
-  const questionsPayload = finished
-    ? toRevealedQuestions(synced.snapshot)
-    : toClientQuestions(synced.snapshot);
+  const lockedIds = new Set(answerRows.filter((row) => row.locked).map((row) => row.questionId));
 
-  // Integrity: mid-attempt payloads must never include keys/explanations.
+  let questionsPayload: StudentAttemptView["questions"];
+  if (finished) {
+    questionsPayload = toRevealedQuestions(synced.snapshot);
+  } else if (synced.mode === "practice") {
+    // Practice: reveal keys only for locked (answered) questions.
+    questionsPayload = toRevealedQuestions(synced.snapshot, lockedIds);
+  } else {
+    questionsPayload = toClientQuestions(synced.snapshot);
+  }
+
+  // Integrity: unlocked mid-attempt questions must never include keys/explanations.
   if (!finished) {
-    for (const question of questionsPayload as ReturnType<typeof toClientQuestions>) {
-      if ("explanation" in question && (question as { explanation?: unknown }).explanation) {
-        return { ok: false, message: "Kesalahan internal: kunci jawaban bocor.", status: 500 };
-      }
-      for (const option of question.options) {
-        if ("isCorrect" in option && (option as { isCorrect?: unknown }).isCorrect !== undefined) {
+    for (const question of questionsPayload) {
+      const locked = lockedIds.has(question.id);
+      if (!locked) {
+        if (question.explanation) {
           return { ok: false, message: "Kesalahan internal: kunci jawaban bocor.", status: 500 };
+        }
+        for (const option of question.options) {
+          if (option.isCorrect !== undefined) {
+            return { ok: false, message: "Kesalahan internal: kunci jawaban bocor.", status: 500 };
+          }
         }
       }
     }
   }
 
-  const section = synced.currentSection;
+  const section = synced.mode === "simulation" ? synced.currentSection : null;
   const deadline = section ? synced.sectionDeadlines[section] ?? null : null;
   const remaining = deadline ? Math.max(0, new Date(deadline).getTime() - now.getTime()) : null;
+
+  const categoryStats = finished
+    ? computeCategoryStats(synced.snapshot, answersMap(answerRows))
+    : null;
 
   return {
     ok: true,
@@ -360,6 +527,7 @@ export async function getAttemptForStudent(
       id: synced.id,
       packageId: synced.packageId,
       packageTitle: synced.packageTitle,
+      sourceCategoryId: synced.sourceCategoryId,
       mode: synced.mode,
       status: synced.status,
       config: synced.config,
@@ -371,6 +539,7 @@ export async function getAttemptForStudent(
       questions: questionsPayload,
       answers: clientAnswers(answerRows),
       scores: synced.scores,
+      categoryStats,
       startedAt: synced.startedAt.toISOString(),
       submittedAt: synced.submittedAt?.toISOString() ?? null,
       maxAudioPlays: MAX_AUDIO_PLAYS_PER_QUESTION,
@@ -395,7 +564,19 @@ export async function saveAnswer(input: {
   questionId: string;
   optionId?: string | null;
   flagged?: boolean;
-}): Promise<{ ok: true; updatedAt: string } | { ok: false; message: string }> {
+}): Promise<
+  | {
+      ok: true;
+      updatedAt: string;
+      locked: boolean;
+      feedback?: {
+        isCorrect: boolean;
+        explanation: string | null;
+        correctOptionId: string | null;
+      };
+    }
+  | { ok: false; message: string }
+> {
   const owned = await getOwnedInProgress(input.attemptId, input.userId);
   if (!owned.ok) return { ok: false, message: owned.message };
   const attempt = owned.attempt;
@@ -451,7 +632,22 @@ export async function saveAnswer(input: {
   }
 
   await db.update(attempts).set({ updatedAt: now }).where(eq(attempts.id, attempt.id));
-  return { ok: true, updatedAt: now.toISOString() };
+
+  if (locked && optionId) {
+    const correct = question.options.find((option) => option.isCorrect);
+    return {
+      ok: true,
+      updatedAt: now.toISOString(),
+      locked: true,
+      feedback: {
+        isCorrect: correct?.id === optionId,
+        explanation: question.explanation,
+        correctOptionId: correct?.id ?? null,
+      },
+    };
+  }
+
+  return { ok: true, updatedAt: now.toISOString(), locked: false };
 }
 
 export async function recordAudioPlay(input: {
@@ -575,4 +771,93 @@ export async function getAttemptRecord(attemptId: string) {
 
 export async function listAttemptAnswers(attemptId: string) {
   return loadAnswers(attemptId);
+}
+
+export async function listAttemptHistory(
+  userId: string,
+  filters: {
+    mode?: "simulation" | "practice";
+    page?: number;
+    pageSize?: number;
+  } = {},
+): Promise<{ rows: AttemptHistoryItem[]; total: number; page: number; pageSize: number }> {
+  const page = Math.max(filters.page ?? 1, 1);
+  const pageSize = Math.min(Math.max(filters.pageSize ?? 20, 1), 50);
+  const conditions = [
+    eq(attempts.userId, userId),
+    ne(attempts.status, "in_progress"),
+  ];
+  if (filters.mode) conditions.push(eq(attempts.mode, filters.mode));
+  const where = and(...conditions);
+
+  const [totalRow] = await db.select({ total: count() }).from(attempts).where(where);
+  const rows = await db
+    .select({
+      id: attempts.id,
+      packageId: attempts.packageId,
+      packageTitle: attempts.packageTitle,
+      mode: attempts.mode,
+      status: attempts.status,
+      scores: attempts.scores,
+      startedAt: attempts.startedAt,
+      submittedAt: attempts.submittedAt,
+    })
+    .from(attempts)
+    .where(where)
+    .orderBy(desc(attempts.submittedAt), desc(attempts.startedAt))
+    .limit(pageSize)
+    .offset((page - 1) * pageSize);
+
+  return {
+    total: totalRow?.total ?? 0,
+    page,
+    pageSize,
+    rows: rows.map((row) => ({
+      id: row.id,
+      packageId: row.packageId,
+      packageTitle: row.packageTitle,
+      mode: row.mode,
+      status: row.status,
+      scores: row.scores,
+      startedAt: row.startedAt.toISOString(),
+      submittedAt: row.submittedAt?.toISOString() ?? null,
+    })),
+  };
+}
+
+export async function getWeakestCategoriesForUser(userId: string, limit = 8): Promise<CategoryStat[]> {
+  const finished = await db
+    .select({
+      id: attempts.id,
+      snapshot: attempts.snapshot,
+    })
+    .from(attempts)
+    .where(and(eq(attempts.userId, userId), isNotNull(attempts.scores), ne(attempts.status, "in_progress")))
+    .orderBy(desc(attempts.submittedAt))
+    .limit(30);
+
+  if (!finished.length) return [];
+
+  const allStats: CategoryStat[] = [];
+  for (const attempt of finished) {
+    const answerRows = await loadAnswers(attempt.id);
+    allStats.push(...computeCategoryStats(attempt.snapshot, answersMap(answerRows)));
+  }
+  return mergeCategoryStats(allStats).slice(0, limit);
+}
+
+export async function listPracticeCategories() {
+  const rows = await db
+    .select({
+      id: categories.id,
+      name: categories.name,
+      section: categories.section,
+      questionCount: sql<number>`count(${questions.id})`,
+    })
+    .from(categories)
+    .innerJoin(questions, and(eq(questions.categoryId, categories.id), eq(questions.status, "published")))
+    .groupBy(categories.id, categories.name, categories.section)
+    .having(sql`count(${questions.id}) > 0`)
+    .orderBy(asc(categories.section), asc(categories.name));
+  return rows;
 }

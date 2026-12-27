@@ -179,3 +179,73 @@ export function toRevealedQuestions<T extends {
     };
   });
 }
+
+export type CategoryStat = {
+  categoryId: string;
+  categoryName: string;
+  section: "reading" | "listening";
+  correct: number;
+  total: number;
+  rate: number;
+};
+
+/** Per-category correctness from a finished snapshot + chosen option map. */
+export function computeCategoryStats(
+  snapshot: Array<{
+    id: string;
+    categoryId: string;
+    categoryName: string;
+    section: "reading" | "listening";
+    options: Array<{ id: string; isCorrect: boolean }>;
+  }>,
+  answers: ReadonlyMap<string, string | null | undefined>,
+): CategoryStat[] {
+  const buckets = new Map<string, CategoryStat>();
+  for (const question of snapshot) {
+    const bucket = buckets.get(question.categoryId) ?? {
+      categoryId: question.categoryId,
+      categoryName: question.categoryName,
+      section: question.section,
+      correct: 0,
+      total: 0,
+      rate: 0,
+    };
+    bucket.total += 1;
+    const optionId = answers.get(question.id);
+    if (optionId) {
+      const chosen = question.options.find((option) => option.id === optionId);
+      if (chosen?.isCorrect) bucket.correct += 1;
+    }
+    buckets.set(question.categoryId, bucket);
+  }
+  return [...buckets.values()]
+    .map((bucket) => ({
+      ...bucket,
+      rate: bucket.total === 0 ? 0 : bucket.correct / bucket.total,
+    }))
+    .sort((a, b) => a.rate - b.rate || a.categoryName.localeCompare(b.categoryName));
+}
+
+/** Merge many category stats (history) by weighted totals. */
+export function mergeCategoryStats(rows: CategoryStat[]): CategoryStat[] {
+  const buckets = new Map<string, CategoryStat>();
+  for (const row of rows) {
+    const bucket = buckets.get(row.categoryId) ?? {
+      categoryId: row.categoryId,
+      categoryName: row.categoryName,
+      section: row.section,
+      correct: 0,
+      total: 0,
+      rate: 0,
+    };
+    bucket.correct += row.correct;
+    bucket.total += row.total;
+    buckets.set(row.categoryId, bucket);
+  }
+  return [...buckets.values()]
+    .map((bucket) => ({
+      ...bucket,
+      rate: bucket.total === 0 ? 0 : bucket.correct / bucket.total,
+    }))
+    .sort((a, b) => a.rate - b.rate || a.categoryName.localeCompare(b.categoryName));
+}

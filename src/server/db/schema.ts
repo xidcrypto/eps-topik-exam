@@ -167,8 +167,11 @@ export type AttemptSectionDeadlines = Partial<Record<"reading" | "listening", st
 export const attempts = mysqlTable("attempts", {
   id: varchar("id", { length: 36 }).primaryKey(),
   userId: varchar("user_id", { length: 36 }).notNull().references(() => users.id, { onDelete: "cascade" }),
-  packageId: varchar("package_id", { length: 36 }).notNull().references(() => packages.id, { onDelete: "restrict" }),
+  /** Null for category-only practice sessions. */
+  packageId: varchar("package_id", { length: 36 }).references(() => packages.id, { onDelete: "restrict" }),
   packageTitle: varchar("package_title", { length: 200 }).notNull(),
+  /** Set when practice is started from a single category. */
+  sourceCategoryId: varchar("source_category_id", { length: 36 }).references(() => categories.id, { onDelete: "set null" }),
   mode: mysqlEnum("mode", ["simulation", "practice"]).notNull(),
   status: mysqlEnum("status", ["in_progress", "submitted", "expired"]).notNull().default("in_progress"),
   config: json("config").$type<PackageConfig>().notNull(),
@@ -184,6 +187,7 @@ export const attempts = mysqlTable("attempts", {
 }, (table) => [
   index("attempts_user_idx").on(table.userId),
   index("attempts_package_idx").on(table.packageId),
+  index("attempts_source_category_idx").on(table.sourceCategoryId),
   index("attempts_status_idx").on(table.status),
   index("attempts_user_status_idx").on(table.userId, table.status),
   index("attempts_started_idx").on(table.startedAt),
