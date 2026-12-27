@@ -1,7 +1,7 @@
 # Progress
 Last updated: 2026-12-27 11:22 UTC
-Current phase: 1 — Setup (complete)
-Next step: Start Phase 2 — split authentication into small tasks, then implement Argon2id passwords, database sessions, register/login/logout, and role guards with tests.
+Current phase: 2 — Auth and roles
+Next step: Add Argon2id password helpers, session services, durable rate limits, and authentication validation; verify with unit and isolated MySQL tests.
 
 ## Phases
 - [x] 1 Setup
@@ -14,14 +14,13 @@ Next step: Start Phase 2 — split authentication into small tasks, then impleme
 - [ ] 8 Hardening and deploy
 
 ## Current phase tasks
-- [x] Inspect workspace and create the phase checklist.
-- [x] Scaffold Next.js, TypeScript, Tailwind, shadcn configuration, and test tooling.
-- [x] Validate environment and configure MySQL, Drizzle schema, and migrations.
-- [x] Implement database health endpoint and setup documentation.
-- [x] Run lint, typecheck, tests, production build, and migration verification.
+- [ ] Implement authentication validation, Argon2id, database sessions, and durable rate limiting.
+- [ ] Add register/login/logout Server Actions, Indonesian forms, and student/admin guards.
+- [ ] Add administrator creation and registration-control CLI commands; update documentation.
+- [ ] Verify mobile auth flows, access control, lint, typecheck, tests, migrations, and production build.
 
 ## Decisions
-- Implement only Phase 1 in this session; subsequent feature phases remain separate.
+- Phase 1 is complete. This session implements Phase 2 only.
 - Use Docker Compose for a local MySQL 8.4 database, bound to localhost.
 - Checked registry versions and official Next.js, Drizzle, shadcn, Tailwind, Vitest, Playwright, and Zod documentation. Pinned Next.js 16.5.3, React 19.3.1, pnpm 12.31.0 and stable dependencies in the lockfile.
 - Use TypeScript 5.9.3 and ESLint 9.39.5 for compatibility with Next.js lint tooling; latest TypeScript 7 is outside its supported peer range.
