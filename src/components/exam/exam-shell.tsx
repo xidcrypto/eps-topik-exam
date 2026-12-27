@@ -22,7 +22,7 @@ import {
 } from "@/server/actions/exam";
 import type { ClientExamAnswer, ClientExamQuestion, StudentAttemptView } from "@/lib/exam-types";
 import { Badge } from "@/components/ui/badge";
-import { Button, buttonClassName } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 type LocalFeedback = {
@@ -63,7 +63,7 @@ export function ExamShell({ initial }: { initial: StudentAttemptView }) {
   const [saveState, setSaveState] = useState<SaveState>("idle");
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
   const [fontScale, setFontScale] = useState(1);
-  const [imageZoom, setImageZoom] = useState(1);
+  const [imageZoomById, setImageZoomById] = useState<Record<string, number>>({});
   const [imageLightbox, setImageLightbox] = useState(false);
   const [navOpen, setNavOpen] = useState(false);
   const [pending, startTransition] = useTransition();
@@ -99,11 +99,6 @@ export function ExamShell({ initial }: { initial: StudentAttemptView }) {
           }
         : null)
     : null;
-
-  useEffect(() => {
-    setImageZoom(1);
-    setImageLightbox(false);
-  }, [current?.id]);
 
   useEffect(() => {
     const el = timerRef.current;
@@ -256,11 +251,17 @@ export function ExamShell({ initial }: { initial: StudentAttemptView }) {
     }
   };
 
+  const selectQuestion = (id: string) => {
+    setCurrentId(id);
+    setImageLightbox(false);
+    setNavOpen(false);
+  };
+
   const goPrev = () => {
-    if (currentIndex > 0) setCurrentId(sectionQuestions[currentIndex - 1]!.id);
+    if (currentIndex > 0) selectQuestion(sectionQuestions[currentIndex - 1]!.id);
   };
   const goNext = () => {
-    if (currentIndex < sectionQuestions.length - 1) setCurrentId(sectionQuestions[currentIndex + 1]!.id);
+    if (currentIndex < sectionQuestions.length - 1) selectQuestion(sectionQuestions[currentIndex + 1]!.id);
   };
 
   const answeredInSection = sectionQuestions.filter((q) => answers[q.id]?.optionId).length;
@@ -271,6 +272,15 @@ export function ExamShell({ initial }: { initial: StudentAttemptView }) {
     initial.sectionOrder[initial.sectionOrder.length - 1] === initial.currentSection;
 
   const fontPx = Math.round(18 * fontScale);
+  const imageZoom = current ? imageZoomById[current.id] ?? 1 : 1;
+  const setImageZoom = (updater: number | ((prev: number) => number)) => {
+    if (!current) return;
+    setImageZoomById((prev) => {
+      const base = prev[current.id] ?? 1;
+      const next = typeof updater === "function" ? updater(base) : updater;
+      return { ...prev, [current.id]: next };
+    });
+  };
 
   if (!current) {
     return (
@@ -296,10 +306,7 @@ export function ExamShell({ initial }: { initial: StudentAttemptView }) {
               !active && answer?.flagged && !answer.optionId && "border-warning/50 bg-warning/10 text-warning",
               !active && !answer?.optionId && !answer?.flagged && "border-border bg-card hover:bg-muted",
             )}
-            onClick={() => {
-              setCurrentId(question.id);
-              setNavOpen(false);
-            }}
+            onClick={() => selectQuestion(question.id)}
             aria-current={active ? "true" : undefined}
             aria-label={`Soal ${index + 1}${answer?.optionId ? ", sudah dijawab" : ""}${answer?.flagged ? ", ditandai ragu" : ""}`}
           >

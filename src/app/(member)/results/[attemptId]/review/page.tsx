@@ -1,9 +1,8 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { Badge } from "@/components/ui/badge";
+import { ReviewFilters } from "@/components/results/review-filters";
 import { buttonClassName } from "@/components/ui/button";
 import { pageMetadata } from "@/lib/seo";
-import { cn } from "@/lib/utils";
 import { requireUser } from "@/server/auth/session";
 import { getAttemptForStudent } from "@/server/services/exam";
 
@@ -34,11 +33,37 @@ export default async function ReviewPage({ params }: PageProps) {
 
   const { questions, answers } = result.attempt;
 
+  const reviewItems = questions.map((question, index) => {
+    const answer = answers[question.id];
+    const chosen = answer?.optionId ?? null;
+    const correct = question.options.find((option) => "isCorrect" in option && option.isCorrect);
+    const unanswered = !chosen;
+    const isCorrect = Boolean(chosen && correct && chosen === correct.id);
+    return {
+      id: question.id,
+      index: index + 1,
+      section: question.section,
+      categoryName: question.categoryName,
+      prompt: question.prompt,
+      passage: question.passage ?? null,
+      explanation: "explanation" in question && question.explanation ? question.explanation : null,
+      isCorrect,
+      unanswered,
+      options: question.options.map((option) => ({
+        id: option.id,
+        text: option.text,
+        isKey: Boolean("isCorrect" in option && option.isCorrect),
+        isChosen: chosen === option.id,
+        imageId: option.imageId ?? null,
+      })),
+    };
+  });
+
   return (
     <div className="mx-auto w-full max-w-3xl space-y-6 px-4 py-10 sm:px-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-3xl font-bold">Tinjauan jawaban</h1>
+          <h1 className="text-3xl font-bold tracking-tight">Tinjauan jawaban</h1>
           <p className="mt-1 text-muted-foreground">{result.attempt.packageTitle}</p>
         </div>
         <Link href={`/results/${attemptId}`} className={buttonClassName({ variant: "outline" })}>
@@ -46,55 +71,7 @@ export default async function ReviewPage({ params }: PageProps) {
         </Link>
       </div>
 
-      <ol className="space-y-4">
-        {questions.map((question, index) => {
-          const answer = answers[question.id];
-          const chosen = answer?.optionId;
-          const correct = question.options.find((option) => "isCorrect" in option && option.isCorrect);
-          const isCorrect = Boolean(chosen && correct && chosen === correct.id);
-          return (
-            <li key={question.id} className="surface-card space-y-3 p-5">
-              <div className="flex flex-wrap items-center gap-2">
-                <Badge>Soal {index + 1}</Badge>
-                <Badge tone={isCorrect ? "success" : "warning"}>{isCorrect ? "Benar" : "Salah / kosong"}</Badge>
-                <span className="text-sm text-muted-foreground">{question.categoryName}</span>
-              </div>
-              {question.passage ? (
-                <p className="rounded-lg bg-muted/40 p-3 text-sm whitespace-pre-wrap">{question.passage}</p>
-              ) : null}
-              <p className="whitespace-pre-wrap font-medium">{question.prompt}</p>
-              <ul className="space-y-2">
-                {question.options.map((option, optionIndex) => {
-                  const label = String.fromCharCode(65 + optionIndex);
-                  const isChosen = chosen === option.id;
-                  const isKey = "isCorrect" in option && option.isCorrect;
-                  return (
-                    <li
-                      key={option.id}
-                      className={cn(
-                        "rounded-lg border px-3 py-2 text-sm",
-                        isKey && "border-success/50 bg-success/10",
-                        isChosen && !isKey && "border-destructive/40 bg-destructive/10",
-                        !isKey && !isChosen && "border-border",
-                      )}
-                    >
-                      <span className="font-semibold">{label}.</span> {option.text}
-                      {isKey ? " · kunci" : ""}
-                      {isChosen ? " · jawaban Anda" : ""}
-                    </li>
-                  );
-                })}
-              </ul>
-              {"explanation" in question && question.explanation ? (
-                <p className="text-sm text-muted-foreground">
-                  <span className="font-semibold text-foreground">Pembahasan: </span>
-                  {question.explanation}
-                </p>
-              ) : null}
-            </li>
-          );
-        })}
-      </ol>
+      <ReviewFilters questions={reviewItems} />
     </div>
   );
 }
