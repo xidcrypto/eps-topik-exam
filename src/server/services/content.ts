@@ -2,6 +2,7 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import { and, asc, count, desc, eq, inArray, isNull, isNotNull, like, or, sql } from "drizzle-orm";
 import { previewCsvImport } from "@/lib/csv";
+import { questionSnapshotsEqual } from "@/lib/question-snapshot";
 import {
   categorySchema,
   packageSchema,
@@ -19,11 +20,64 @@ import {
   options,
   packageQuestions,
   packages,
+  questionRevisions,
   questions,
+  users,
   type PackageConfig,
+  type QuestionRevisionSnapshot,
 } from "@/server/db/schema";
 import { mediaExists } from "./media";
 import { writeAuditLog } from "./audit";
+
+function snapshotFromQuestion(data: {
+  categoryId: string;
+  prompt: string;
+  passage?: string | null;
+  explanation?: string | null;
+  imageId?: string | null;
+  audioId?: string | null;
+  status: "draft" | "published";
+  options: Array<{ position: number; text?: string | null; imageId?: string | null; isCorrect: boolean }>;
+}): QuestionRevisionSnapshot {
+  return {
+    categoryId: data.categoryId,
+    prompt: data.prompt,
+    passage: emptyToNull(data.passage),
+    explanation: emptyToNull(data.explanation),
+    imageId: data.imageId || null,
+    audioId: data.audioId || null,
+    status: data.status,
+    options: data.options.map((option) => ({
+      position: option.position,
+      text: emptyToNull(option.text),
+      imageId: option.imageId || null,
+      isCorrect: option.isCorrect,
+    })),
+  };
+}
+
+async function recordQuestionRevision(
+  tx: Parameters<Parameters<typeof db.transaction>[0]>[0],
+  questionId: string,
+  actorId: string,
+  snapshot: QuestionRevisionSnapshot,
+) {
+  const [latest] = await tx
+    .select({ snapshot: questionRevisions.snapshot })
+    .from(questionRevisions)
+    .where(eq(questionRevisions.questionId, questionId))
+    .orderBy(desc(questionRevisions.createdAt))
+    .limit(1);
+  if (latest && questionSnapshotsEqual(latest.snapshot, snapshot)) return false;
+  await tx.insert(questionRevisions).values({
+    id: randomUUID(),
+    questionId,
+    actorId,
+    snapshot,
+    createdAt: new Date(),
+  });
+  return true;
+}
 
 function emptyToNull(value?: string | null) {
   const trimmed = value?.trim();
@@ -141,6 +195,7 @@ export async function getQuestionDetail(id: string) {
       imageId: questions.imageId,
       audioId: questions.audioId,
       status: questions.status,
+      deletedAt: questions.deletedAt,
       createdAt: questions.createdAt,
       updatedAt: questions.updatedAt,
       categoryName: categories.name,
@@ -166,7 +221,8 @@ export async function saveQuestion(
   input: unknown,
   actorId: string,
   existingId?: string,
-): Promise<{ ok: true; id: string } | { ok: false; state: QuestionFormState }> {
+  flags?: { draftOnly?: boolean },
+): Promise<{ ok: true; id: string; revised: boolean } | { ok: false; state: QuestionFormState }> {
   const parsed = questionSchema.safeParse(input);
   if (!parsed.success) {
     const flat = parsed.error.flatten();
@@ -207,14 +263,24 @@ export async function saveQuestion(
 
   const now = new Date();
   const id = existingId ?? randomUUID();
-
-  if (existingId) {
-    const [current] = await db.select({ id: questions.id }).from(questions).where(eq(questions.id, existingId));
-    if (!current) return { ok: false, state: { message: "Soal tidak ditemukan." } };
-  }
+  let blocked: "missing" | "published" | null = null;
+  let revised = false;
 
   await db.transaction(async (tx) => {
     if (existingId) {
+      const [current] = await tx
+        .select({ id: questions.id, status: questions.status, deletedAt: questions.deletedAt })
+        .from(questions)
+        .where(eq(questions.id, existingId))
+        .for("update");
+      if (!current || current.deletedAt) {
+        blocked = "missing";
+        return;
+      }
+      if (flags?.draftOnly && current.status === "published") {
+        blocked = "published";
+        return;
+      }
       await tx.update(questions).set({
         categoryId: parsed.data.categoryId,
         prompt: parsed.data.prompt,
@@ -249,15 +315,23 @@ export async function saveQuestion(
       imageId: option.imageId || null,
       isCorrect: option.isCorrect,
     })));
+    revised = await recordQuestionRevision(tx, id, actorId, snapshotFromQuestion(parsed.data));
   });
 
-  await writeAuditLog({
-    actorId,
-    action: existingId ? "question.update" : "question.create",
-    target: id,
-    meta: { status: parsed.data.status },
-  });
-  return { ok: true, id };
+  if (blocked === "missing") return { ok: false, state: { message: "Soal tidak ditemukan." } };
+  if (blocked === "published") {
+    return { ok: false, state: { message: "Soal terbit tidak disimpan otomatis." } };
+  }
+
+  if (!(flags?.draftOnly && existingId && !revised)) {
+    await writeAuditLog({
+      actorId,
+      action: flags?.draftOnly ? "question.autosave" : existingId ? "question.update" : "question.create",
+      target: id,
+      meta: { status: parsed.data.status },
+    });
+  }
+  return { ok: true, id, revised };
 }
 
 export async function deleteQuestion(id: string, actorId: string) {
@@ -338,8 +412,122 @@ export async function setQuestionStatus(id: string, status: "draft" | "published
       return { ok: false as const, message: "Soal harus punya 4 pilihan dan satu jawaban benar." };
     }
   }
-  await db.update(questions).set({ status, updatedAt: new Date() }).where(eq(questions.id, id));
-  await writeAuditLog({ actorId, action: "question.status", target: id, meta: { status } });
+  await db.transaction(async (tx) => {
+    await tx.update(questions).set({ status, updatedAt: new Date() }).where(eq(questions.id, id));
+    await recordQuestionRevision(tx, id, actorId, snapshotFromQuestion({
+      categoryId: detail.categoryId,
+      prompt: detail.prompt,
+      passage: detail.passage,
+      explanation: detail.explanation,
+      imageId: detail.imageId,
+      audioId: detail.audioId,
+      status,
+      options: detail.options,
+    }));
+  });
+  await writeAuditLog({
+    actorId,
+    action: "question.status",
+    target: id,
+    meta: { before: { status: detail.status }, after: { status } },
+  });
+  return { ok: true as const };
+}
+
+export async function autosaveQuestionDraft(input: unknown, actorId: string, existingId?: string) {
+  const body = typeof input === "object" && input !== null ? { ...input, status: "draft" } : { status: "draft" };
+  const result = await saveQuestion(body, actorId, existingId, { draftOnly: true });
+  if (!result.ok) {
+    return { ok: false as const, message: result.state.message ?? result.state.errors?.prompt?.[0] ?? "Draf belum lengkap." };
+  }
+  return { ok: true as const, id: result.id, revised: result.revised };
+}
+
+export async function duplicateQuestion(id: string, actorId: string) {
+  const detail = await getQuestionDetail(id);
+  if (!detail) return { ok: false as const, message: "Soal tidak ditemukan." };
+  const result = await saveQuestion({
+    categoryId: detail.categoryId,
+    prompt: detail.prompt,
+    passage: detail.passage ?? "",
+    explanation: detail.explanation ?? "",
+    imageId: detail.imageId,
+    audioId: detail.audioId,
+    status: "draft",
+    options: detail.options.map((option) => ({
+      position: option.position,
+      text: option.text ?? "",
+      imageId: option.imageId,
+      isCorrect: option.isCorrect,
+    })),
+  }, actorId);
+  if (!result.ok) return { ok: false as const, message: result.state.message ?? "Gagal menduplikasi soal." };
+  await writeAuditLog({
+    actorId,
+    action: "question.duplicate",
+    target: result.id,
+    meta: { sourceId: id, after: { status: "draft" } },
+  });
+  return { ok: true as const, id: result.id };
+}
+
+export async function listQuestionRevisions(questionId: string, limit = 20) {
+  const rows = await db
+    .select({
+      id: questionRevisions.id,
+      snapshot: questionRevisions.snapshot,
+      createdAt: questionRevisions.createdAt,
+      actorName: users.name,
+    })
+    .from(questionRevisions)
+    .leftJoin(users, eq(users.id, questionRevisions.actorId))
+    .where(eq(questionRevisions.questionId, questionId))
+    .orderBy(desc(questionRevisions.createdAt))
+    .limit(limit);
+  return rows.map((row) => ({
+    id: row.id,
+    createdAt: row.createdAt,
+    actorName: row.actorName,
+    status: row.snapshot.status,
+    prompt: row.snapshot.prompt,
+  }));
+}
+
+export async function restoreQuestionRevision(questionId: string, revisionId: string, actorId: string) {
+  const [revision] = await db
+    .select()
+    .from(questionRevisions)
+    .where(and(eq(questionRevisions.id, revisionId), eq(questionRevisions.questionId, questionId)));
+  if (!revision) return { ok: false as const, message: "Versi tidak ditemukan." };
+  const before = await getQuestionDetail(questionId);
+  if (!before || before.deletedAt) return { ok: false as const, message: "Soal tidak ditemukan." };
+  const snapshot = revision.snapshot;
+  const result = await saveQuestion({
+    categoryId: snapshot.categoryId,
+    prompt: snapshot.prompt,
+    passage: snapshot.passage ?? "",
+    explanation: snapshot.explanation ?? "",
+    imageId: snapshot.imageId,
+    audioId: snapshot.audioId,
+    status: snapshot.status,
+    options: snapshot.options.map((option) => ({
+      position: option.position,
+      text: option.text ?? "",
+      imageId: option.imageId,
+      isCorrect: option.isCorrect,
+    })),
+  }, actorId, questionId);
+  if (!result.ok) return { ok: false as const, message: result.state.message ?? "Gagal memulihkan versi." };
+  await writeAuditLog({
+    actorId,
+    action: "question.restore_revision",
+    target: questionId,
+    meta: {
+      revisionId,
+      before: { status: before.status, prompt: before.prompt },
+      after: { status: snapshot.status, prompt: snapshot.prompt },
+    },
+  });
   return { ok: true as const };
 }
 

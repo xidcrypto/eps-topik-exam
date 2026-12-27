@@ -12,11 +12,14 @@ import { hasTrustedOrigin } from "@/server/auth/origin";
 import { requireAdmin } from "@/server/auth/session";
 import { previewCsvImport } from "@/lib/csv";
 import {
+  autosaveQuestionDraft,
   createCategory,
   deleteCategory,
   deletePackage,
   deleteQuestion,
+  duplicateQuestion,
   importCsvRows,
+  restoreQuestionRevision,
   restoreQuestions,
   savePackage,
   saveQuestion,
@@ -67,26 +70,31 @@ export async function deleteCategoryAction(formData: FormData) {
   revalidatePath("/admin/questions");
 }
 
+function questionPayload(formData: FormData, status?: string) {
+  const options = [1, 2, 3, 4].map((position) => ({
+    position,
+    text: formString(formData, `option${position}`),
+    imageId: formNullableId(formData, `option${position}ImageId`),
+    isCorrect: formString(formData, "correct") === String(position),
+  }));
+  return {
+    categoryId: formString(formData, "categoryId"),
+    prompt: formString(formData, "prompt"),
+    passage: formString(formData, "passage"),
+    explanation: formString(formData, "explanation"),
+    imageId: formNullableId(formData, "imageId"),
+    audioId: formNullableId(formData, "audioId"),
+    status: status ?? (formString(formData, "status") || "draft"),
+    options,
+  };
+}
+
 export async function saveQuestionAction(existingId: string | undefined, _prev: QuestionFormState, formData: FormData): Promise<QuestionFormState> {
-  let id = existingId;
+  const fromForm = formString(formData, "questionId").trim();
+  let id = existingId || fromForm || undefined;
   try {
     const admin = await guardMutation();
-    const options = [1, 2, 3, 4].map((position) => ({
-      position,
-      text: formString(formData, `option${position}`),
-      imageId: formNullableId(formData, `option${position}ImageId`),
-      isCorrect: formString(formData, "correct") === String(position),
-    }));
-    const result = await saveQuestion({
-      categoryId: formString(formData, "categoryId"),
-      prompt: formString(formData, "prompt"),
-      passage: formString(formData, "passage"),
-      explanation: formString(formData, "explanation"),
-      imageId: formNullableId(formData, "imageId"),
-      audioId: formNullableId(formData, "audioId"),
-      status: formString(formData, "status") || "draft",
-      options,
-    }, admin.id, existingId);
+    const result = await saveQuestion(questionPayload(formData), admin.id, id);
     if (!result.ok) return result.state;
     id = result.id;
   } catch {
@@ -95,6 +103,41 @@ export async function saveQuestionAction(existingId: string | undefined, _prev: 
   revalidatePath("/admin/questions");
   revalidatePath(`/admin/questions/${id}`);
   redirect(`/admin/questions/${id}?saved=1`);
+}
+
+export async function autosaveQuestionDraftAction(
+  existingId: string | undefined,
+  formData: FormData,
+): Promise<{ ok: true; id: string; revised: boolean } | { ok: false; message: string }> {
+  try {
+    const admin = await guardMutation();
+    const fromForm = formString(formData, "questionId").trim();
+    const result = await autosaveQuestionDraft(questionPayload(formData, "draft"), admin.id, existingId || fromForm || undefined);
+    if (!result.ok) return result;
+    revalidatePath("/admin/questions");
+    revalidatePath(`/admin/questions/${result.id}`);
+    return result;
+  } catch {
+    return { ok: false, message: "Gagal menyimpan draf." };
+  }
+}
+
+export async function duplicateQuestionAction(formData: FormData) {
+  const admin = await guardMutation();
+  const result = await duplicateQuestion(formString(formData, "id"), admin.id);
+  if (!result.ok) throw new Error(result.message);
+  revalidatePath("/admin/questions");
+  redirect(`/admin/questions/${result.id}?duplicated=1`);
+}
+
+export async function restoreQuestionRevisionAction(formData: FormData) {
+  const admin = await guardMutation();
+  const id = formString(formData, "id");
+  const result = await restoreQuestionRevision(id, formString(formData, "revisionId"), admin.id);
+  if (!result.ok) throw new Error(result.message);
+  revalidatePath("/admin/questions");
+  revalidatePath(`/admin/questions/${id}`);
+  redirect(`/admin/questions/${id}?restored=1`);
 }
 
 export async function deleteQuestionAction(formData: FormData) {

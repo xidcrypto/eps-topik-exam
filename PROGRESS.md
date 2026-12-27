@@ -1,7 +1,7 @@
 # Progress
-Last updated: 2026-12-27 17:10 UTC
+Last updated: 2026-12-27 17:20 UTC
 Current phase: 13 — Admin SaaS
-Next step: 13.6 Question editor with live preview, autosave draft, duplicate, and version history.
+Next step: 13.7 Media library with audio player and unused-file detection, plus CSV/XLSX import wizard.
 
 ## Phases
 - [x] 1 Setup
@@ -50,7 +50,7 @@ Next step: 13.6 Question editor with live preview, autosave draft, duplicate, an
 - [x] 13.3 Layout: grouped collapsible sidebar, sticky header, breadcrumbs, notifications, profile, mobile drawer
 - [x] 13.4 Overview: KPI deltas, sparklines, charts, live exams, attention, date presets
 - [x] 13.5 Reusable data table: server search/sort/page, column visibility, bulk actions, CSV/XLSX/PDF
-- [ ] 13.6 Question editor: live preview, autosave draft, duplicate, version history
+- [x] 13.6 Question editor: live preview, autosave draft, duplicate, version history
 - [ ] 13.7 Media library (player, unused) and CSV/XLSX import wizard
 - [ ] 13.8 Package builder drag-and-drop, member profile, printable report and practice certificate
 - [ ] 13.9 Security: last admin, typed bulk delete, audit before/after, soft delete restore
@@ -71,6 +71,7 @@ Next step: 13.6 Question editor with live preview, autosave draft, duplicate, an
 - Optimistic UI is limited to answer select and unsure flag. Submit and scores wait for the server.
 - Motion animates transform and opacity only. Chart and progress fills use scaleX/scaleY. Blobs and glass stay on landing and login/register.
 - Phase 13 keeps one admin app and one login. Soft delete uses `deleted_at` on questions, packages, and media. Pending accounts are inactive members (approval already sets `active=false`). Overview numbers are SQL aggregates, not full attempt scans. PDF export is a real file and sanitizes formula-like cells. Deactivating another admin is allowed only when another active admin remains.
+- Question autosave writes drafts only, and refuses to change a published or trashed question. Restoring a revision writes a new revision instead of rewriting history. Identical snapshots are not stored again.
 - Media and categories stay under Konten so those tools are not hidden. The public site header and footer are hidden on `/admin`.
 
 ## Known issues
