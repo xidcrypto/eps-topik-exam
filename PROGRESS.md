@@ -1,7 +1,7 @@
 # Progress
-Last updated: 2026-12-27 15:05 UTC
+Last updated: 2026-12-27 15:40 UTC
 Current phase: 9 — Premium UI/UX
-Next step: Design system — tokens, Plus Jakarta Sans + Noto Sans KR, base UI primitives (toast/skeleton/card), commit.
+Next step: 9.2 Landing page — hero, features, how it works, packages, FAQ, footer polish.
 
 ## Phases
 - [x] 1 Setup
@@ -18,7 +18,7 @@ Next step: Design system — tokens, Plus Jakarta Sans + Noto Sans KR, base UI p
 
 ## Current phase tasks
 ### Phase 9 — Premium UI/UX
-- [ ] 9.1 Design system: color/spacing/radius/shadow tokens, Plus Jakarta Sans + Noto Sans KR, light/dark, Lucide, shadcn primitives (card, skeleton, toast, dialog)
+- [x] 9.1 Design system: color/spacing/radius/shadow tokens, Plus Jakarta Sans + Noto Sans KR, light/dark, Lucide, shadcn primitives (card, skeleton, toast, dialog)
 - [ ] 9.2 Landing: hero, features, how it works, packages, FAQ, footer
 - [ ] 9.3 Login/register: split desktop layout, mobile card
 - [ ] 9.4 Member dashboard: progress, score trend, weak categories, continue attempt, recommended packages

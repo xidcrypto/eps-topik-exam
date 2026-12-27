@@ -1,19 +1,28 @@
 import type { Metadata, Viewport } from "next";
 import { Suspense } from "react";
-import { Noto_Sans_KR } from "next/font/google";
+import { Noto_Sans_KR, Plus_Jakarta_Sans } from "next/font/google";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { MaintenanceGate } from "@/components/maintenance-gate";
 import { PageViewTracker } from "@/components/page-view-tracker";
+import { ToastProvider } from "@/components/ui/toast";
+import { contrastingForeground } from "@/lib/color";
 import { buildRootMetadata, websiteJsonLd } from "@/lib/seo";
 import { getCurrentUser } from "@/server/auth/session";
 import { getAppSettings } from "@/server/services/settings";
 import "./globals.css";
 
+const plusJakarta = Plus_Jakarta_Sans({
+  subsets: ["latin"],
+  variable: "--font-plus-jakarta",
+  display: "swap",
+});
+
 const notoSans = Noto_Sans_KR({
   subsets: ["latin"],
   variable: "--font-noto-sans-kr",
   display: "swap",
+  weight: ["400", "500", "700"],
 });
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -28,61 +37,66 @@ export async function generateMetadata(): Promise<Metadata> {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
+  viewportFit: "cover",
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f8fafc" },
-    { media: "(prefers-color-scheme: dark)", color: "#0b1220" },
+    { media: "(prefers-color-scheme: light)", color: "#f4f7fb" },
+    { media: "(prefers-color-scheme: dark)", color: "#0a0f1a" },
   ],
 };
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const [user, settings] = await Promise.all([getCurrentUser(), getAppSettings()]);
   const primary = settings.appearance.primaryColor;
+  const primaryFg = contrastingForeground(primary);
 
   return (
     <html
       lang="id"
       data-scroll-behavior="smooth"
-      className={notoSans.variable}
+      className={`${plusJakarta.variable} ${notoSans.variable}`}
       data-theme={settings.appearance.defaultTheme === "system" ? undefined : settings.appearance.defaultTheme}
       style={
         {
           ["--primary" as string]: primary,
-          ["--primary-foreground" as string]: "#ffffff",
+          ["--primary-foreground" as string]: primaryFg,
+          ["--ring" as string]: primary,
         } as React.CSSProperties
       }
     >
       <body className="flex min-h-dvh flex-col font-sans antialiased">
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{
-            __html: JSON.stringify(websiteJsonLd(settings.general.siteName, settings.seo.description)),
-          }}
-        />
-        <a
-          href="#konten"
-          className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-card focus:px-4 focus:py-3"
-        >
-          Lewati ke konten utama
-        </a>
-        <SiteHeader user={user} siteName={settings.general.siteName} logoMediaId={settings.general.logoMediaId} />
-        <main id="konten" className="w-full flex-1">
-          <MaintenanceGate
-            enabled={settings.maintenance.enabled}
-            message={settings.maintenance.message}
-            isAdmin={user?.role === "admin"}
+        <ToastProvider>
+          <script
+            type="application/ld+json"
+            dangerouslySetInnerHTML={{
+              __html: JSON.stringify(websiteJsonLd(settings.general.siteName, settings.seo.description)),
+            }}
+          />
+          <a
+            href="#konten"
+            className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-card focus:px-4 focus:py-3"
           >
-            {children}
-          </MaintenanceGate>
-        </main>
-        <SiteFooter
-          footerText={settings.general.footerText}
-          disclaimer={settings.general.disclaimer}
-          contactEmail={settings.general.contactEmail}
-          contactPhone={settings.general.contactPhone}
-        />
-        <Suspense fallback={null}>
-          <PageViewTracker enabled={settings.visitors.trackingEnabled} />
-        </Suspense>
+            Lewati ke konten utama
+          </a>
+          <SiteHeader user={user} siteName={settings.general.siteName} logoMediaId={settings.general.logoMediaId} />
+          <main id="konten" className="w-full flex-1">
+            <MaintenanceGate
+              enabled={settings.maintenance.enabled}
+              message={settings.maintenance.message}
+              isAdmin={user?.role === "admin"}
+            >
+              {children}
+            </MaintenanceGate>
+          </main>
+          <SiteFooter
+            footerText={settings.general.footerText}
+            disclaimer={settings.general.disclaimer}
+            contactEmail={settings.general.contactEmail}
+            contactPhone={settings.general.contactPhone}
+          />
+          <Suspense fallback={null}>
+            <PageViewTracker enabled={settings.visitors.trackingEnabled} />
+          </Suspense>
+        </ToastProvider>
       </body>
     </html>
   );
