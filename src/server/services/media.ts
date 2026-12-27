@@ -1,9 +1,9 @@
 import "server-only";
 import { createReadStream } from "node:fs";
-import { access, mkdir, unlink, writeFile } from "node:fs/promises";
+import { access, mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
-import { and, desc, eq, or } from "drizzle-orm";
+import { and, count, desc, eq, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { env } from "@/lib/env";
 import { db } from "@/server/db";
 import { media, options, questions } from "@/server/db/schema";
@@ -112,20 +112,62 @@ export async function saveUploadedMedia(file: File, actorId: string) {
   return { ok: true as const, media: { id, type: detected.type, mime: detected.mime, size: buffer.length, originalName } };
 }
 
-export async function listMedia(type?: "image" | "audio", limit = 50) {
-  const query = db.select({
+function unusedMediaSql() {
+  return sql`not exists (
+    select 1 from questions
+    where questions.image_id = ${media.id} or questions.audio_id = ${media.id}
+  ) and not exists (
+    select 1 from options where options.image_id = ${media.id}
+  )`;
+}
+
+export async function listMedia(filters: {
+  type?: "image" | "audio";
+  unused?: boolean;
+  trash?: boolean;
+  limit?: number;
+} = {}) {
+  const conditions = [filters.trash ? isNotNull(media.deletedAt) : isNull(media.deletedAt)];
+  if (filters.type) conditions.push(eq(media.type, filters.type));
+  if (filters.unused) conditions.push(unusedMediaSql());
+  const limit = Math.min(Math.max(filters.limit ?? 100, 1), 100);
+  const rows = await db.select({
     id: media.id,
     type: media.type,
     mime: media.mime,
     size: media.size,
     originalName: media.originalName,
     createdAt: media.createdAt,
-  }).from(media).orderBy(desc(media.createdAt)).limit(Math.min(Math.max(limit, 1), 100));
-  if (type) return query.where(eq(media.type, type));
-  return query;
+    deletedAt: media.deletedAt,
+  }).from(media).where(and(...conditions)).orderBy(desc(media.createdAt)).limit(limit);
+
+  const usage = new Map<string, number>();
+  if (rows.length) {
+    const ids = rows.map((row) => row.id);
+    const questionRefs = await db
+      .select({ imageId: questions.imageId, audioId: questions.audioId })
+      .from(questions)
+      .where(or(inArray(questions.imageId, ids), inArray(questions.audioId, ids)));
+    const optionRefs = await db.select({ imageId: options.imageId }).from(options).where(inArray(options.imageId, ids));
+    for (const ref of questionRefs) {
+      if (ref.imageId) usage.set(ref.imageId, (usage.get(ref.imageId) ?? 0) + 1);
+      if (ref.audioId) usage.set(ref.audioId, (usage.get(ref.audioId) ?? 0) + 1);
+    }
+    for (const ref of optionRefs) {
+      if (ref.imageId) usage.set(ref.imageId, (usage.get(ref.imageId) ?? 0) + 1);
+    }
+  }
+
+  return rows.map((row) => ({ ...row, uses: usage.get(row.id) ?? 0, unused: (usage.get(row.id) ?? 0) === 0 }));
+}
+
+export async function countUnusedMedia() {
+  const [row] = await db.select({ total: count() }).from(media).where(and(isNull(media.deletedAt), unusedMediaSql()));
+  return Number(row?.total ?? 0);
 }
 
 export async function getMediaRecord(id: string) {
+  // Soft-deleted files stay readable. An attempt snapshot can still point at them.
   const [row] = await db.select().from(media).where(eq(media.id, id));
   return row ?? null;
 }
@@ -147,32 +189,50 @@ export function openMediaStream(absolutePath: string, start?: number, end?: numb
   return createReadStream(absolutePath);
 }
 
-export async function deleteMedia(id: string, actorId: string) {
-  const [row] = await db.select().from(media).where(eq(media.id, id));
-  if (!row) return { ok: false as const, message: "Media tidak ditemukan." };
-
+async function mediaInUse(id: string) {
   const [questionRef] = await db.select({ id: questions.id }).from(questions)
     .where(or(eq(questions.imageId, id), eq(questions.audioId, id))).limit(1);
   const [optionRef] = await db.select({ id: options.id }).from(options)
     .where(eq(options.imageId, id)).limit(1);
-  if (questionRef || optionRef) {
+  return Boolean(questionRef || optionRef);
+}
+
+export async function deleteMedia(id: string, actorId: string) {
+  const [row] = await db.select().from(media).where(eq(media.id, id));
+  if (!row || row.deletedAt) return { ok: false as const, message: "Media tidak ditemukan." };
+  if (await mediaInUse(id)) {
     return { ok: false as const, message: "Media masih dipakai soal atau pilihan. Lepas tautan dulu." };
   }
 
-  await db.delete(media).where(eq(media.id, id));
-  try {
-    const absolute = await resolveMediaAbsolutePath(row.path);
-    await unlink(absolute);
-  } catch {
-    // Database row is gone; orphaned file can be cleaned later.
-  }
-  await writeAuditLog({ actorId, action: "media.delete", target: id });
+  const now = new Date();
+  await db.update(media).set({ deletedAt: now }).where(eq(media.id, id));
+  await writeAuditLog({
+    actorId,
+    action: "media.soft_delete",
+    target: id,
+    meta: { before: { deletedAt: null }, after: { deletedAt: now.toISOString() } },
+  });
+  return { ok: true as const };
+}
+
+export async function restoreMedia(id: string, actorId: string) {
+  const [row] = await db.select().from(media).where(eq(media.id, id));
+  if (!row?.deletedAt) return { ok: false as const, message: "Media tidak ada di sampah." };
+  await db.update(media).set({ deletedAt: null }).where(eq(media.id, id));
+  await writeAuditLog({
+    actorId,
+    action: "media.restore",
+    target: id,
+    meta: { before: { deletedAt: row.deletedAt.toISOString() }, after: { deletedAt: null } },
+  });
   return { ok: true as const };
 }
 
 export async function mediaExists(id: string, type?: "image" | "audio") {
-  const [row] = await db.select({ id: media.id }).from(media).where(
-    type ? and(eq(media.id, id), eq(media.type, type)) : eq(media.id, id),
-  );
+  const [row] = await db.select({ id: media.id }).from(media).where(and(
+    eq(media.id, id),
+    isNull(media.deletedAt),
+    type ? eq(media.type, type) : undefined,
+  ));
   return Boolean(row);
 }

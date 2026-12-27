@@ -1,7 +1,7 @@
 # Progress
-Last updated: 2026-12-27 17:20 UTC
+Last updated: 2026-12-27 17:25 UTC
 Current phase: 13 — Admin SaaS
-Next step: 13.7 Media library with audio player and unused-file detection, plus CSV/XLSX import wizard.
+Next step: 13.8 Package builder drag-and-drop and completeness check, plus printable result report and practice certificate.
 
 ## Phases
 - [x] 1 Setup
@@ -51,7 +51,7 @@ Next step: 13.7 Media library with audio player and unused-file detection, plus 
 - [x] 13.4 Overview: KPI deltas, sparklines, charts, live exams, attention, date presets
 - [x] 13.5 Reusable data table: server search/sort/page, column visibility, bulk actions, CSV/XLSX/PDF
 - [x] 13.6 Question editor: live preview, autosave draft, duplicate, version history
-- [ ] 13.7 Media library (player, unused) and CSV/XLSX import wizard
+- [x] 13.7 Media library (player, unused) and CSV/XLSX import wizard
 - [ ] 13.8 Package builder drag-and-drop, member profile, printable report and practice certificate
 - [ ] 13.9 Security: last admin, typed bulk delete, audit before/after, soft delete restore
 - [ ] 13.10 Tests plus lint, typecheck, test, and build; record real results
@@ -72,6 +72,7 @@ Next step: 13.7 Media library with audio player and unused-file detection, plus 
 - Motion animates transform and opacity only. Chart and progress fills use scaleX/scaleY. Blobs and glass stay on landing and login/register.
 - Phase 13 keeps one admin app and one login. Soft delete uses `deleted_at` on questions, packages, and media. Pending accounts are inactive members (approval already sets `active=false`). Overview numbers are SQL aggregates, not full attempt scans. PDF export is a real file and sanitizes formula-like cells. Deactivating another admin is allowed only when another active admin remains.
 - Question autosave writes drafts only, and refuses to change a published or trashed question. Restoring a revision writes a new revision instead of rewriting history. Identical snapshots are not stored again.
+- Spreadsheet import reads CSV and .xlsx (worksheet XML, 2 MB, 500 rows) without a spreadsheet library. Soft-deleted media stays readable so an attempt snapshot can still play it. A new question cannot attach trashed media.
 - Media and categories stay under Konten so those tools are not hidden. The public site header and footer are hidden on `/admin`.
 
 ## Known issues

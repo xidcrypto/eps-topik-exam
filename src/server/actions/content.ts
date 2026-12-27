@@ -11,6 +11,14 @@ import type {
 import { hasTrustedOrigin } from "@/server/auth/origin";
 import { requireAdmin } from "@/server/auth/session";
 import { previewCsvImport } from "@/lib/csv";
+import { previewMappedRecords } from "@/lib/import-sheet";
+import {
+  applyMapping,
+  missingRequiredFields,
+  parseImportFile,
+  parseImportMapping,
+  suggestMapping,
+} from "@/lib/import-sheet";
 import {
   autosaveQuestionDraft,
   createCategory,
@@ -19,6 +27,7 @@ import {
   deleteQuestion,
   duplicateQuestion,
   importCsvRows,
+  importMappedQuestionRows,
   restoreQuestionRevision,
   restoreQuestions,
   savePackage,
@@ -26,7 +35,7 @@ import {
   setQuestionStatus,
   softDeleteQuestions,
 } from "@/server/services/content";
-import { deleteMedia, saveUploadedMedia } from "@/server/services/media";
+import { deleteMedia, restoreMedia, saveUploadedMedia } from "@/server/services/media";
 import { DEFAULT_PACKAGE_CONFIG } from "@/lib/package-config";
 
 function formString(formData: FormData, key: string) {
@@ -250,6 +259,99 @@ export async function importCsvAction(_prev: CsvImportState, formData: FormData)
   }
 }
 
+const IMPORT_MAX_BYTES = 2 * 1024 * 1024;
+
+async function readImportTable(formData: FormData) {
+  const file = formData.get("file");
+  if (!(file instanceof File) || file.size === 0) return { ok: false as const, message: "Pilih berkas CSV atau Excel." };
+  if (file.size > IMPORT_MAX_BYTES) return { ok: false as const, message: "Berkas maksimal 2 MB." };
+  const name = file.name || "import.csv";
+  const lower = name.toLowerCase();
+  if (!lower.endsWith(".csv") && !lower.endsWith(".xlsx")) {
+    return { ok: false as const, message: "Gunakan berkas .csv atau .xlsx." };
+  }
+  try {
+    const table = parseImportFile(Buffer.from(await file.arrayBuffer()), name);
+    if (!table.headers.length) return { ok: false as const, message: "Berkas tidak punya kolom." };
+    return { ok: true as const, table };
+  } catch {
+    return { ok: false as const, message: "Berkas tidak dapat dibaca. Simpan ulang sebagai CSV atau Excel .xlsx." };
+  }
+}
+
+function mappingFromForm(formData: FormData) {
+  try {
+    return parseImportMapping(JSON.parse(formString(formData, "mapping")));
+  } catch {
+    return null;
+  }
+}
+
+export type ImportInspect = {
+  headers: string[];
+  samples: string[][];
+  rowCount: number;
+  truncated: boolean;
+  suggested: ReturnType<typeof suggestMapping>;
+};
+
+export async function inspectImportAction(formData: FormData): Promise<{ ok: true; inspect: ImportInspect } | { ok: false; message: string }> {
+  try {
+    await guardMutation();
+    const read = await readImportTable(formData);
+    if (!read.ok) return read;
+    return {
+      ok: true,
+      inspect: {
+        headers: read.table.headers,
+        samples: read.table.rows.slice(0, 3),
+        rowCount: read.table.rows.length,
+        truncated: read.table.truncated,
+        suggested: suggestMapping(read.table.headers),
+      },
+    };
+  } catch {
+    return { ok: false, message: "Gagal membaca berkas." };
+  }
+}
+
+export async function previewMappedImportAction(_prev: CsvImportState, formData: FormData): Promise<CsvImportState> {
+  try {
+    await guardMutation();
+    const read = await readImportTable(formData);
+    if (!read.ok) return { message: read.message };
+    const mapping = mappingFromForm(formData);
+    if (!mapping) return { message: "Pemetaan kolom tidak valid." };
+    const missing = missingRequiredFields(mapping);
+    if (missing.length) return { message: `Petakan kolom wajib: ${missing.join(", ")}.` };
+    const preview = previewMappedRecords(applyMapping(read.table.rows, mapping));
+    return {
+      ...preview,
+      message: read.table.truncated ? `${preview.message} Hanya 500 baris pertama yang dibaca.` : preview.message,
+    };
+  } catch {
+    return { message: "Gagal memeriksa berkas." };
+  }
+}
+
+export async function importMappedAction(_prev: CsvImportState, formData: FormData): Promise<CsvImportState> {
+  try {
+    const admin = await guardMutation();
+    const read = await readImportTable(formData);
+    if (!read.ok) return { message: read.message };
+    const mapping = mappingFromForm(formData);
+    if (!mapping) return { message: "Pemetaan kolom tidak valid." };
+    const missing = missingRequiredFields(mapping);
+    if (missing.length) return { message: `Petakan kolom wajib: ${missing.join(", ")}.` };
+    const result = await importMappedQuestionRows(applyMapping(read.table.rows, mapping), admin.id);
+    revalidatePath("/admin/questions");
+    revalidatePath("/admin/categories");
+    return result;
+  } catch {
+    return { message: "Gagal mengimpor soal." };
+  }
+}
+
 export async function uploadMediaAction(formData: FormData) {
   const admin = await guardMutation();
   const file = formData.get("file");
@@ -265,7 +367,9 @@ export async function uploadMediaAction(formData: FormData) {
 export async function deleteMediaAction(formData: FormData) {
   const admin = await guardMutation();
   const id = formString(formData, "id");
-  const result = await deleteMedia(id, admin.id);
+  const result = formString(formData, "restore") === "1"
+    ? await restoreMedia(id, admin.id)
+    : await deleteMedia(id, admin.id);
   if (!result.ok) throw new Error(result.message);
   revalidatePath("/admin/media");
 }

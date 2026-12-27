@@ -1,10 +1,13 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
+import type { z } from "zod";
 import { and, asc, count, desc, eq, inArray, isNull, isNotNull, like, or, sql } from "drizzle-orm";
 import { previewCsvImport } from "@/lib/csv";
+import { previewMappedRecords } from "@/lib/import-sheet";
 import { questionSnapshotsEqual } from "@/lib/question-snapshot";
 import {
   categorySchema,
+  csvImportRowSchema,
   packageSchema,
   questionSchema,
   type CategoryFormState,
@@ -655,12 +658,12 @@ export async function deletePackage(id: string, actorId: string) {
   return { ok: true as const };
 }
 
-export async function importCsvRows(text: string, actorId: string): Promise<CsvImportState> {
-  const previewState = previewCsvImport(text);
-  if (!previewState.preview) return previewState;
-  const valid = previewState.preview.filter((row) => row.ok && row.data);
-  if (!valid.length) return { ...previewState, message: "Tidak ada baris valid untuk diimpor." };
-
+async function insertImportedQuestions(
+  rows: Array<z.infer<typeof csvImportRowSchema>>,
+  actorId: string,
+  action: string,
+) {
+  if (!rows.length) return 0;
   let imported = 0;
   await db.transaction(async (tx) => {
     const categoryCache = new Map<string, string>();
@@ -669,8 +672,7 @@ export async function importCsvRows(text: string, actorId: string): Promise<CsvI
       categoryCache.set(`${category.section}:${category.name.toLowerCase()}`, category.id);
     }
 
-    for (const row of valid) {
-      const data = row.data!;
+    for (const data of rows) {
       const cacheKey = `${data.section}:${data.category.toLowerCase()}`;
       let categoryId = categoryCache.get(cacheKey);
       if (!categoryId) {
@@ -706,12 +708,32 @@ export async function importCsvRows(text: string, actorId: string): Promise<CsvI
       imported += 1;
     }
   });
+  await writeAuditLog({ actorId, action, target: "questions", meta: { imported } });
+  return imported;
+}
 
-  await writeAuditLog({ actorId, action: "questions.csv_import", target: "questions", meta: { imported } });
+export async function importCsvRows(text: string, actorId: string): Promise<CsvImportState> {
+  const previewState = previewCsvImport(text);
+  if (!previewState.preview) return previewState;
+  const valid = previewState.preview.filter((row) => row.ok && row.data);
+  if (!valid.length) return { ...previewState, message: "Tidak ada baris valid untuk diimpor." };
+  const imported = await insertImportedQuestions(valid.flatMap((row) => (row.data ? [row.data] : [])), actorId, "questions.csv_import");
   return {
     preview: previewState.preview,
     imported,
     message: `${imported} soal diimpor sebagai draf.`,
+  };
+}
+
+export async function importMappedQuestionRows(records: Array<Record<string, string>>, actorId: string): Promise<CsvImportState> {
+  const previewState = previewMappedRecords(records);
+  const valid = (previewState.preview ?? []).filter((row) => row.ok && row.data);
+  if (!valid.length) return { ...previewState, message: "Tidak ada baris valid untuk diimpor." };
+  const imported = await insertImportedQuestions(valid.flatMap((row) => (row.data ? [row.data] : [])), actorId, "questions.import");
+  return {
+    preview: previewState.preview,
+    imported,
+    message: `${imported} soal diimpor sebagai draf. Baris yang error dilewati.`,
   };
 }
 
@@ -727,7 +749,7 @@ export async function getAdminContentStats() {
     .from(packages)
     .where(and(eq(packages.status, "published"), isNull(packages.deletedAt)));
   const [categoryStats] = await db.select({ total: count() }).from(categories);
-  const [mediaStats] = await db.select({ total: count() }).from(media);
+  const [mediaStats] = await db.select({ total: count() }).from(media).where(isNull(media.deletedAt));
   return {
     questions: Number(questionStats?.total ?? 0),
     publishedQuestions: Number(publishedQuestions?.total ?? 0),
