@@ -1,0 +1,25 @@
+[Unit]
+Description=EPS-TOPIK exam app (Next.js)
+After=network.target docker.service
+Wants=docker.service
+
+[Service]
+Type=simple
+User=boxd
+Group=boxd
+WorkingDirectory=/home/boxd/exam
+EnvironmentFile=/home/boxd/exam/.env
+Environment=NODE_ENV=production
+# Bind all interfaces so the boxd HTTPS proxy can reach the port (not only loopback).
+Environment=HOSTNAME=0.0.0.0
+Environment=PORT=3000
+# Prefer standalone server after `pnpm build`; fall back path documented in README.
+ExecStart=/usr/local/bin/node /home/boxd/exam/.next/standalone/server.js
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+LimitNOFILE=65535
+
+[Install]
+WantedBy=multi-user.target

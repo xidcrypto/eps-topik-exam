@@ -1,7 +1,7 @@
 # Progress
-Last updated: 2026-12-27 14:50 UTC
-Current phase: 8 — Hardening and deploy (complete)
-Next step: None — all planned phases done. Optional: ops dry-run on a staging host.
+Last updated: 2026-12-27 14:40 UTC
+Current phase: 8 — Hardening and deploy (complete + live)
+Next step: None — all planned phases done. Live at https://exam.sure-wave.boxd.sh
 
 ## Phases
 - [x] 1 Setup
@@ -21,20 +21,19 @@ Next step: None — all planned phases done. Optional: ops dry-run on a staging 
 - [x] Deploy: systemd unit, Nginx + Caddy examples, backup script
 - [x] README: full install + production + Definition of Done
 - [x] lint / typecheck / unit / integration / e2e / build; commit; push
+- [x] Live deploy on boxd: exam.sure-wave.boxd.sh → port 3000 (systemd eps-topik)
 
 ## Decisions
 - GitHub: https://github.com/xidcrypto/eps-topik-exam
-- CSP omitted in development (React Refresh needs eval); full CSP in production builds.
-- Announcements `status` column name matches migration (not `announcement_status`).
-- Backup script parses `DATABASE_URL`; never echoes passwords.
+- Live URL: https://exam.sure-wave.boxd.sh (boxd named proxy → 0.0.0.0:3000)
+- APP_URL=https://exam.sure-wave.boxd.sh
+- systemd unit: /etc/systemd/system/eps-topik.service (from deploy/eps-topik-boxd.service)
+- Admin credentials stored only in .admin-credentials (gitignored, mode 600)
+- CSP omitted in development; full CSP in production builds.
 
 ## Known issues
 - None identified.
 
 ## Last check results (lint / typecheck / test / build)
-- lint: clean
-- typecheck: clean
-- unit: 47 passed
-- integration: 10 passed
-- e2e: 5 passed (auth + exam flow + health)
-- build: success
+- lint / typecheck / unit / integration / e2e / build: green (phase 8 commit 4a5a636)
+- live: /api/health 200, home/login/register 200, static CSS 200, security headers present
