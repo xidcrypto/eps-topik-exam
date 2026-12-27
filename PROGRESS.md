@@ -1,7 +1,7 @@
 # Progress
-Last updated: 2026-12-27 15:10 UTC
-Current phase: 11 — Quality
-Next step: 11.2 Visual pass 375/1440 light+dark; overflow/contrast fixes.
+Last updated: 2026-12-27 16:20 UTC
+Current phase: 12 — Light theme, SPA, overlays, motion
+Next step: 12.1 Default light theme, no system follow, visitor dark toggle, admin default.
 
 ## Phases
 - [x] 1 Setup
@@ -15,6 +15,7 @@ Next step: 11.2 Visual pass 375/1440 light+dark; overflow/contrast fixes.
 - [x] 9 Premium UI/UX
 - [x] 10 Exam lock
 - [ ] 11 Quality
+- [ ] 12 Light theme, SPA, overlays, motion
 
 ## Current phase tasks
 ### Phase 9 — Premium UI/UX
@@ -34,8 +35,16 @@ Next step: 11.2 Visual pass 375/1440 light+dark; overflow/contrast fixes.
 - [ ] 11.2 Visual pass 375/1440 light+dark; overflow/contrast fixes
 - [ ] 11.3 Full suite lint/typecheck/test/integration/e2e/build; record results; push/deploy if ready
 
+### Phase 12 — Light theme, SPA, overlays, motion (section 10D)
+- [ ] 12.1 Light default: no system follow, visitor toggle, admin default, WCAG light tokens
+- [ ] 12.2 SPA: persistent chrome, view transitions, progress bar, prefetch, suspense, scroll restore
+- [ ] 12.3 Optimistic safe actions with rollback; URL filters already used; instant exam questions
+- [ ] 12.4 Overlays: focus trap, back-closes, drawer, sheet, command palette, tooltip, lightbox, unsaved warn, locked exam confirms
+- [ ] 12.5 Motion: stagger, hover, counters, confetti, blobs/glass on landing+login only; exam stays calm
+- [ ] 12.6 lint, typecheck, test, build; record real results
+
 ## Decisions
-- Phases 9→10→11 sequential; commit after each numbered task.
+- Phases 9→10→11 sequential; commit after each numbered task. Phase 12 was requested before 11.2/11.3 and is implemented now; 11.2/11.3 stay open.
 - Design tokens stay CSS variables; primary still comes from admin appearance settings.
 - Lucide-react for icons; toast via lightweight client provider.
 - Exam lock device binding uses a random token in httpOnly cookie (`eps_attempt_device` = `attemptId.token`).
@@ -44,11 +53,15 @@ Next step: 11.2 Visual pass 375/1440 light+dark; overflow/contrast fixes.
 - One active in-progress attempt per member across modes/packages.
 - AppChrome hides site header/footer on `/exam/*` for lock + cleaner CBT.
 - Mobile CBT keeps Submit always visible (aside navigator can collapse).
+- Visitor theme key is `eps-theme` (`light` | `dark`). Missing key uses admin `defaultTheme`. Stored `system` is coerced to `light`.
+- Overlay history is disabled on `/exam/*` so exam lock keeps owning the back button.
+- Optimistic UI is limited to answer select and unsure flag. Submit and scores wait for the server.
 
 ## Known issues
 - Fullscreen API unsupported on some mobile browsers — full-viewport fixed layout is the fallback.
 - Losing the device cookie mid-attempt requires admin reset (or finishing is blocked).
 - Test DB needed migration 0008 applied separately from app DB.
+- Phase 11.2 visual review and 11.3 full check suite are not finished.
 
 ## Last check results (lint / typecheck / test / build)
 - Phase 11.1 e2e: 7/7 passed (auth, exam lock/resume/auto-submit, health)

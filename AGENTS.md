@@ -173,7 +173,7 @@ Build a cohesive design system first, then apply it site-wide. Original design (
 - Color tokens derived from admin primary color (light + dark); semantic success/warning/destructive.
 - Typography scale: Plus Jakarta Sans (UI), Noto Sans KR (Korean content).
 - Spacing, radius, and shadow tokens; consistent focus rings.
-- Light and dark mode (respect settings `defaultTheme` and `prefers-color-scheme`).
+- Light and dark mode. Default is light and does not follow the system theme (section 10D). Dark is an optional visitor toggle; the admin default still applies when the visitor has not chosen.
 
 ### Screens
 | Area | Requirements |
@@ -216,6 +216,36 @@ Hard lockdown while an attempt is active so the experience matches a real CBT.
 
 Schema additions (via migration): attempt device token, violation count/log, lock flags frozen into attempt config snapshot.
 
+## 10D. Light theme, SPA feel, overlays, and motion (MANDATORY)
+Keep Server Components and the App Router. Do not break exam lock, answer-key secrecy, or existing tests.
+
+### A. Light theme first
+- Default theme is **light** for new visitors. Do **not** follow `prefers-color-scheme` automatically.
+- Dark mode is an optional visitor toggle (persisted in `localStorage`, applied before paint). It overrides the admin default for that browser only.
+- Admin Settings → Appearance sets the default (`light` or `dark`) for visitors who have not chosen. A stored `system` value is treated as `light`.
+- Clean light look: off-white background, white cards, soft shadows, one primary color from admin settings, subtle primary gradient accents. Text contrast meets WCAG AA.
+
+### B. SPA feel
+- No full page reloads for in-app navigation. Use `next/link` and the App Router.
+- Persistent layouts: site header, admin sidebar, and member bottom navigation stay mounted and must not flash on navigation.
+- Page transitions use React `<ViewTransition>` where supported, with an instant fallback. Exam routes stay calm (no directional slide).
+- Prefetch main links, stream with Suspense and skeletons, and show a top progress bar during navigations.
+- Optimistic updates only for safe actions (answer select, unsure flag), with rollback when the server rejects. Never optimistic for scores or submit.
+- Filters, tabs, and pagination stay in the URL. Restore scroll position on back.
+- Switching exam questions is client state only — instant, no reload.
+
+### C. Overlays
+- Modals for confirmations, drawers for detail and edit, bottom sheets on mobile, admin command palette (Ctrl/Cmd+K), toasts, tooltips, image lightbox.
+- Focus trap, Esc and backdrop close, scroll lock, stacked z-index. The browser back button closes the top overlay first (not on `/exam/*`, where exam lock owns history).
+- Exam lock dialogs that require a choice cannot be dismissed with Esc or the backdrop.
+- Warn before leaving a form with unsaved changes.
+
+### D. Effects (Motion)
+- Use the `motion` package: staggered card entrance, hover lift, button press, animated counters and charts, progress rings, smooth accordion and tabs, confetti on a passing result.
+- Soft gradient blobs and glass only on the landing and login/register pages.
+- The exam screen stays calm: no decorative motion.
+- Animate only `transform` and `opacity`. Respect `prefers-reduced-motion`. Keep transitions short so mid-range phones stay smooth and Lighthouse mobile can stay 90+.
+
 ## 10C. Quality gates for UI/UX and Exam Lock
 - Playwright tests for lock, resume, auto-submit, and mobile viewport.
 - Review every screen at **375 px** and **1440 px** in light and dark themes; fix overflow and contrast.
@@ -251,6 +281,7 @@ Each phase ends only when its checks pass.
 | 9 | Premium UI/UX (section 10A): design system, landing, login, dashboards, CBT exam UI, results polish | Visual + interaction DoD for UI |
 | 10 | Exam lock (section 10B): rules screen, lockdown layout, violations, device bind, admin force-end | Lock integrity tests pass |
 | 11 | Quality (section 10C): Playwright lock/resume, 375/1440 theme review, full check suite | Lighthouse/mobile and checks green |
+| 12 | Light theme, SPA, overlays, motion (section 10D) | Theme does not follow the system; navigation feels instant; overlays and motion respect exam lock |
 
 ## 13. Checkpoint Rules (MANDATORY)
 The session can end at any moment (token or context limit), so never wait until the end of a phase to save.
@@ -287,7 +318,7 @@ Next step: <exact action, file path, command>
 ## Last check results (lint / typecheck / test / build)
 ```
 
-(Also track phases 9–11 Premium UI / Exam lock / Quality when those are active.)
+(Also track phases 9–12 Premium UI / Exam lock / Quality / Light theme, SPA, overlays, and motion when those are active.)
 
 ## 15. Working Style
 - Write complete, runnable code: no partial snippets, `TODO`s, or dead buttons.
@@ -304,6 +335,10 @@ Next step: <exact action, file path, command>
 - Premium UI applied site-wide (design system, landing/login/member/admin/exam/results) with Indonesian UI copy.
 - Exam lock: rules → start → no escape except submit; violations logged; simulation auto-submit at limit; resume after refresh; one device per attempt.
 - Playwright covers lock, resume, auto-submit, and mobile viewport; screens reviewed at 375/1440 light+dark.
+- Light is the default theme and does not follow the system. Dark is a visitor toggle; admin can change the default.
+- In-app navigation uses the App Router without full reloads; header, sidebar, and bottom nav persist; exam questions switch instantly.
+- Overlays trap focus and close on back first; exam choice dialogs cannot be dismissed by Esc or the backdrop.
+- Motion is transform/opacity only, skipped under reduced motion, and absent as decoration on the exam screen.
 
 <!-- BEGIN:nextjs-agent-rules -->
 
