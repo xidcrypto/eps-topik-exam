@@ -28,10 +28,14 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
             type={field === "password" ? "password" : field === "email" ? "email" : "text"}
             autoComplete={
               field === "password"
-                ? registering ? "new-password" : "current-password"
-                : field === "name" ? "name" : "email"
+                ? registering
+                  ? "new-password"
+                  : "current-password"
+                : field === "name"
+                  ? "name"
+                  : "email"
             }
-            minLength={field === "password" ? registering ? 12 : 1 : field === "name" ? 2 : undefined}
+            minLength={field === "password" ? (registering ? 12 : 1) : field === "name" ? 2 : undefined}
             maxLength={field === "password" ? 128 : field === "name" ? 150 : 254}
             aria-invalid={Boolean(state.errors?.[field]?.length)}
             aria-describedby={
@@ -55,12 +59,14 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
         </div>
       ))}
       {state.message ? (
-        <p role="alert" className="rounded-lg border border-border bg-muted/40 p-3 text-sm">{state.message}</p>
+        <p role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">
+          {state.message}
+        </p>
       ) : null}
       {registering ? (
         <p className="text-sm text-muted-foreground">
           Pelajari penggunaan data Anda di{" "}
-          <Link href="/privacy" className="inline-flex min-h-11 items-center text-primary underline">
+          <Link href="/privacy" className="font-medium text-primary underline-offset-4 hover:underline">
             Kebijakan privasi
           </Link>
           .
@@ -69,9 +75,12 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
       <Button type="submit" disabled={pending} className="w-full" size="lg">
         {pending ? "Memproses…" : registering ? "Buat akun" : "Masuk"}
       </Button>
-      <p className="text-sm text-muted-foreground">
+      <p className="text-center text-sm text-muted-foreground">
         {registering ? "Sudah punya akun? " : "Belum punya akun? "}
-        <Link href={registering ? "/login" : "/register"} className="inline-flex min-h-11 items-center text-primary underline">
+        <Link
+          href={registering ? "/login" : "/register"}
+          className="font-semibold text-primary underline-offset-4 hover:underline"
+        >
           {registering ? "Masuk" : "Daftar"}
         </Link>
       </p>
