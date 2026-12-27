@@ -1,7 +1,7 @@
 # Progress
 Last updated: 2026-12-27
 Current phase: 1 — Setup
-Next step: Add validated environment, MySQL Compose service, and initial Drizzle migration; start the database and apply migrations.
+Next step: Implement /api/health with readiness checks and failure tests; document installation in README.md.
 
 ## Phases
 - [ ] 1 Setup
@@ -16,7 +16,7 @@ Next step: Add validated environment, MySQL Compose service, and initial Drizzle
 ## Current phase tasks
 - [x] Inspect workspace and create the phase checklist.
 - [x] Scaffold Next.js, TypeScript, Tailwind, shadcn configuration, and test tooling.
-- [ ] Validate environment and configure MySQL, Drizzle schema, and migrations.
+- [x] Validate environment and configure MySQL, Drizzle schema, and migrations.
 - [ ] Implement database health endpoint and setup documentation.
 - [ ] Run lint, typecheck, tests, production build, and migration verification.
 
@@ -27,9 +27,13 @@ Next step: Add validated environment, MySQL Compose service, and initial Drizzle
 - Use TypeScript 5.9.3 and ESLint 9.39.5 for compatibility with Next.js lint tooling; latest TypeScript 7 is outside its supported peer range.
 - shadcn aliases and theme foundations are configured; add components as features need them.
 - Dark mode follows the system preference initially.
+- Initial schema includes users, sessions, and settings; feature-specific tables will be introduced through migrations in their owning phases.
+- MySQL 8.4.13 is running locally with UTC and utf8mb4; a custom migration also explicitly sets table collations for externally provisioned databases.
+- Local .env uses generated passwords, mode 0600, and is ignored by git. No default administrator is created.
+- Phase 1 seed inserts missing site settings only. Registration starts closed; sample questions belong to Phase 3.
 
 ## Known issues
 - None identified.
 
 ## Last check results (lint / typecheck / test / build)
-- Scaffold: dependency install, lint, and typecheck passed. Full tests/build pending database setup.
+- Database task: migrations applied and repeated safely, seed repeated safely, lint/typecheck passed, 6 environment tests passed. Production build pending.
