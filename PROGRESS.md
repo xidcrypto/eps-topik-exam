@@ -1,7 +1,7 @@
 # Progress
-Last updated: 2026-12-27 13:25 UTC
-Current phase: 3 — Admin content (complete)
-Next step: Start Phase 4 — split exam engine tasks (attempt start, server timers, autosave, integrity rules, scoring), then implement.
+Last updated: 2026-12-27 14:00 UTC
+Current phase: 4 — Exam engine
+Next step: Implement attempts schema + migration, then scoring, exam service, actions, UI, integrity tests.
 
 ## Phases
 - [x] 1 Setup
@@ -14,31 +14,24 @@ Next step: Start Phase 4 — split exam engine tasks (attempt start, server time
 - [ ] 8 Hardening and deploy
 
 ## Current phase tasks
-- [x] Content schema migration and package config defaults.
-- [x] Shared responsive UI shell, motion utilities, and SEO metadata (sitemap, robots, Open Graph).
-- [x] Media upload/storage/serve API with MIME sniffing, size limits, and session checks.
-- [x] Admin CRUD for categories, questions (draft/published), packages, and CSV import with preview/errors.
-- [x] Sample seed package (20 reading + 20 listening) and Phase 3 verification.
+- [ ] Attempts schema + migration (`attempts`, `attempt_answers`) with question snapshot types.
+- [ ] Scoring helpers + server-owned deadline/tolerance rules (pure unit tests).
+- [ ] Exam service: start attempt, resume payload (no key leak), autosave, flag, audio plays, section advance, submit/score.
+- [ ] Student exam UI + Server Actions (navigator, timer display, autosave, submit).
+- [ ] Dashboard start/resume simulation; basic post-submit result page.
+- [ ] Integrity unit/integration tests; lint/typecheck/test/build; mark Phase 4 done.
 
 ## Decisions
-- Phase 1–2 complete. Phase 3 adds admin content plus sitewide responsive UI, CSS motion (respecting prefers-reduced-motion), and SEO foundations.
-- Package section order, durations, points, and passing score live in package JSON config (`src/lib/package-config.ts`), never hardcoded in exam logic.
-- Media files stay under STORAGE_DIR outside public/; served only via authenticated `/api/media/[id]` with Range support.
-- Question text is plain text only (no HTML). CSV import validates per row and never auto-publishes.
-- Original sample questions only; listening audio placeholders labeled clearly; listening sample items remain draft until audio is attached.
-- Admin sidebar becomes a drawer under the `lg` breakpoint; touch targets stay ≥ 44 px.
-- Risky admin deletes use confirm dialogs and write `audit_logs`.
-- MIME type is detected from file magic bytes (JPEG/PNG/WebP/MP3/WAV/OGG/M4A); client Content-Type is not trusted.
-- Image upload max 5 MB; audio max 20 MB; CSV max 2 MB.
+- Phase 1–3 complete. Phase 4 is simulation exam engine; full practice mode + history polish is Phase 5.
+- Server owns section deadlines; browser timer is display-only; answer writes tolerate max 5 s past deadline.
+- Snapshot questions + answer keys into the attempt at start so later content edits cannot change scoring.
+- Client payloads never include `isCorrect` or `explanation` while the attempt is in progress.
+- Submit is idempotent; students may only load their own attempts.
+- Audio play counts are recorded server-side; media still served via authenticated `/api/media/[id]`.
+- Package config (order, durations, points, pass mark) drives the attempt — never hardcoded exam rules.
 
 ## Known issues
-- None identified.
+- Sample seed package stays draft (listening audio placeholders). Publish a reading-only package (or upload audio and publish) to exercise simulation end-to-end.
 
 ## Last check results (lint / typecheck / test / build)
-- Phase 3 final: lint and typecheck passed.
-- Vitest unit: 27 tests passed (includes content/CSV validation).
-- Vitest integration: 6 real-MySQL auth tests passed.
-- Database check passed: all content tables present, utf8mb4, Hangul/emoji, UTC round-trip.
-- Playwright: 4 tests passed at 375px.
-- Production build passed (Next.js 16.5.3/Turbopack, standalone). Admin content routes, media/upload APIs, robots, sitemap, opengraph-image included.
-- Seed verified: sample package with 20 reading (published) + 20 listening (draft placeholders).
+- Phase 3 final: all green (see previous checkpoint).
