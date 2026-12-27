@@ -1,0 +1,208 @@
+# AGENTS.md — EPS-TOPIK Exam Simulation Website
+
+## 0. Start Here (Every Session)
+1. Read this file, then `PROGRESS.md` in the project root.
+2. If `PROGRESS.md` does not exist, create it from the template in section 14 and start Phase 1.
+3. If it exists, run `git status` and `git log --oneline -15`, inspect any uncommitted work, then continue from **Next step**. Do not restart or rewrite finished phases.
+4. If `PROGRESS.md` and the code disagree, trust the code, verify it, and fix `PROGRESS.md`.
+
+## 1. Goal
+A practice and exam simulation website for Indonesian workers preparing for EPS-TOPIK. The UI is in **Indonesian**; question content is in **Korean**; code, comments, and docs are in English. It is not an official HRD Korea site: state this in the footer.
+
+## 2. Stack
+- Next.js 16 (latest stable, App Router, Turbopack), React 19, TypeScript `strict`
+- Node.js 24 LTS, pnpm
+- MySQL 8.4 LTS
+- Drizzle ORM + `mysql2`, migrations via `drizzle-kit`
+- Tailwind CSS 4, shadcn/ui
+- Zod for all input validation
+- Custom auth: database sessions, `httpOnly` cookies, Argon2id password hashing
+- Vitest (unit/integration), Playwright (E2E)
+
+Check the latest stable version and docs before installing a package. No canary/beta. Pin versions with the lockfile.
+
+## 3. Next.js 16 Rules
+- Server Components by default; `"use client"` only for interactive parts.
+- `params`, `searchParams`, `cookies()`, `headers()` must be awaited.
+- Use `proxy.ts`, not `middleware.ts`.
+- `proxy.ts` is only for early redirects. Re-check auth and role in every Server Action, Route Handler, and data query.
+- Mutations use Server Actions. Route Handlers only for audio, images, upload, export, tracking, and health.
+- `next lint` no longer exists; run ESLint directly.
+
+## 4. Folder Structure
+```
+src/
+  app/
+    (public)/        landing, login, register, privacy
+    (student)/       dashboard, practice, exam, results, history
+    (admin)/admin/   dashboard pages (section 7)
+    api/             media/[id], upload, export, track, health
+  components/        ui/, exam/, admin/
+  server/            db/, auth/, services/, actions/
+  lib/               validation/, scoring.ts, env.ts
+drizzle/             migrations
+storage/             audio and images (outside public/, gitignored)
+scripts/             seed.ts, create-admin.ts
+tests/
+```
+
+## 5. Exam Format
+| Section | Questions | Points | Time |
+|---|---|---|---|
+| Reading (읽기) | 20 | 50 | 25 min |
+| Listening (듣기) | 20 | 50 | 25 min |
+
+- 4 options, 1 correct answer, 2.5 points per question.
+- Section order, duration, question count, and passing score live in package config, never hardcoded. Default order: reading, then listening.
+- Admins set the practice passing score per sector. Tell users that real selection also depends on ranking and quota.
+
+## 6. Student Features
+- Register, login, logout
+- Simulation mode (timed, CBT-like) and practice mode (by category, instant explanations)
+- Question navigator, "unsure" flag, answer autosave
+- Resume an attempt after refresh or lost connection
+- Results: score per section, explanations, history, weakest categories
+
+## 7. Admin Dashboard (`/admin`)
+| Menu | Content |
+|---|---|
+| Overview | Total and new students, active users, exams today, average score, pass rate, trend charts |
+| Recap | Daily/weekly/monthly recap by package, sector, and section; CSV and XLSX export |
+| Visitors | Page views, unique visitors, top pages, device, browser, referrer, online in last 5 minutes |
+| Exam Results | Attempts with filters (date, package, student, pass/fail), answer detail, ranking, export |
+| Students | Search, detail and history, deactivate, reset password, revoke sessions |
+| Questions & Packages | CRUD text/image/audio, draft/published, CSV import with preview and per-row errors |
+| Question Analysis | Correct rate, most chosen option, too easy/hard questions, weakest categories |
+| Announcements | Create, schedule, hide |
+| Settings | Site identity, default duration, passing score per sector, open/close registration |
+| Activity Log | Who did what and when |
+
+Rules:
+- All numbers come from the database; no dummy data.
+- Date range filters; day boundaries follow Asia/Jakarta.
+- Server-side pagination, search, and sorting.
+- Risky actions need a confirmation dialog and are logged.
+- CSV/XLSX export must be safe from formula injection.
+- Self-built visitor tracking: no raw IPs (hash with a daily salt), ignore bots, delete raw data after 90 days, keep daily aggregates, explain it on the privacy page.
+- Sidebar becomes a drawer on mobile.
+
+## 8. Database Schema
+| Table | Main columns |
+|---|---|
+| `users` | unique email, password_hash, name, role (`student`/`admin`), active |
+| `sessions` | token_hash, user_id, expires_at |
+| `categories` | name, section (`reading`/`listening`) |
+| `media` | type, path, mime, size |
+| `questions` | category_id, prompt, passage, image_id, audio_id, explanation, status |
+| `options` | question_id, position (1–4), text/image_id, is_correct |
+| `packages` | title, duration and passing config, status |
+| `package_questions` | package_id, question_id, position |
+| `attempts` | user_id, package_id, mode, status, question snapshot, started_at, section deadlines, scores |
+| `attempt_answers` | attempt_id, question_id, option_id, flagged, audio_plays, updated_at |
+| `page_views` | visitor_hash, path, referrer, device, browser, created_at |
+| `daily_stats` | date, page_views, unique_visitors, attempts, average_score |
+| `announcements` | title, body, starts_at, ends_at, status |
+| `settings` | key, value |
+| `audit_logs` | actor_id, action, target, created_at |
+
+- `utf8mb4` on all tables (required for Hangul).
+- Store UTC; display in the user's time zone.
+- Unique `(attempt_id, question_id)`; autosave uses upsert.
+- Snapshot questions and answer keys server-side when an attempt starts, so later edits do not change old results.
+- Change the schema only through migration files.
+
+## 9. Exam Integrity (MANDATORY)
+- The server owns timers and deadlines; the browser timer is display only.
+- Reject answers after the deadline (max 5 s tolerance).
+- NEVER send `is_correct` or explanations to the client before the attempt is finished. In practice mode, send them only for a question already answered and locked.
+- Score on the server; submit is idempotent.
+- Students can access only their own attempts.
+- Serve audio through `/api/media/[id]` with a session check and HTTP Range support (needed for iPhone Safari).
+- Record the audio play limit on the server.
+- Start audio from a user tap; mobile browsers block autoplay.
+
+## 10. Security, UI, Content
+- Rate limit login and register.
+- Uploads: check MIME from file content, limit size, rename to UUID.
+- Render question text as plain text; no `dangerouslySetInnerHTML`.
+- Validate env with Zod at startup. Provide `.env.example`; never commit secrets.
+- Create admins with `scripts/create-admin.ts`; no default password.
+- Mobile-first, test at 375 px, touch targets at least 44 px.
+- Noto Sans KR via `next/font`; dark mode; keyboard navigation; loading, empty, and error states.
+- Write original questions. Do not copy questions, images, or audio from official exams, books, or sites without permission.
+- Seed one sample package (20 reading + 20 listening) labeled as sample. If audio is missing, mark placeholders clearly.
+
+## 11. Commands
+Create these scripts in `package.json`:
+```
+pnpm dev
+pnpm build && pnpm start
+pnpm lint          # eslint .
+pnpm typecheck     # tsc --noEmit
+pnpm test
+pnpm test:e2e
+pnpm db:generate
+pnpm db:migrate
+pnpm db:seed
+```
+
+## 12. Phases
+Each phase ends only when its checks pass.
+
+| # | Phase | Done when |
+|---|---|---|
+| 1 | Setup: project, git, env, database, migrations, health | App builds, migrations run |
+| 2 | Auth and roles | Register, login, logout, admin guard tested |
+| 3 | Admin: questions, media, packages, sample seed | Full CRUD works |
+| 4 | Exam engine: attempt, timer, autosave, scoring | Integrity tests pass |
+| 5 | Results, history, practice mode | Student flow works end to end |
+| 6 | Admin: overview, recap, results, students, analysis, export, CSV import | Numbers match database |
+| 7 | Visitors, announcements, settings, activity log | All section 7 menus work |
+| 8 | Hardening, E2E, deploy (`output: "standalone"`, systemd, Caddy/Nginx, backups of MySQL and `storage/`), README | Definition of Done met |
+
+## 13. Checkpoint Rules (MANDATORY)
+The session can end at any moment (token or context limit), so never wait until the end of a phase to save.
+- At the start of a phase, split it into small tasks as a checklist in `PROGRESS.md`.
+- After **each task**: update `PROGRESS.md` (check the box, set **Next step**), then commit both code and progress: `git commit -m "phase N: <task>"`.
+- Before a long or risky step, write what you are about to do under **Next step**.
+- If unfinished work must be saved, commit it as `wip: <task>` and note what is broken.
+- Mark a task done only after verifying it. Never mark untested work as done.
+- At the end of a phase, run lint, typecheck, test, and build; record the real results.
+- Never put secrets in `PROGRESS.md` or commits.
+
+## 14. PROGRESS.md Template
+```markdown
+# Progress
+Last updated: <date and time>
+Current phase: 1 — Setup
+Next step: <exact action, file path, command>
+
+## Phases
+- [ ] 1 Setup
+- [ ] 2 Auth and roles
+- [ ] 3 Admin content
+- [ ] 4 Exam engine
+- [ ] 5 Results and practice
+- [ ] 6 Admin reporting
+- [ ] 7 Visitors and system
+- [ ] 8 Hardening and deploy
+
+## Current phase tasks
+- [ ] <task>
+
+## Decisions
+## Known issues
+## Last check results (lint / typecheck / test / build)
+```
+
+## 15. Working Style
+- Write complete, runnable code: no partial snippets, `TODO`s, or dead buttons.
+- Finish one phase before starting the next.
+- Report check results honestly.
+- Do not delete data or edit old migrations without permission.
+- For undecided matters, pick the simplest option and record it under **Decisions**.
+
+## 16. Definition of Done
+- Register → exam → submit → result passes E2E on a mobile viewport.
+- Tests prove answer keys do not leak, late answers are rejected, and users cannot open others' attempts.
+- A fresh install works by following `README.md` alone.
