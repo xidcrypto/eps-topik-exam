@@ -1,7 +1,7 @@
 # Progress
 Last updated: 2026-12-27
 Current phase: 1 — Setup
-Next step: Implement /api/health with readiness checks and failure tests; document installation in README.md.
+Next step: Verify the production server over HTTP, recheck migrations/lockfile, and record the Phase 1 completion checkpoint.
 
 ## Phases
 - [ ] 1 Setup
@@ -17,7 +17,7 @@ Next step: Implement /api/health with readiness checks and failure tests; docume
 - [x] Inspect workspace and create the phase checklist.
 - [x] Scaffold Next.js, TypeScript, Tailwind, shadcn configuration, and test tooling.
 - [x] Validate environment and configure MySQL, Drizzle schema, and migrations.
-- [ ] Implement database health endpoint and setup documentation.
+- [x] Implement database health endpoint and setup documentation.
 - [ ] Run lint, typecheck, tests, production build, and migration verification.
 
 ## Decisions
@@ -36,4 +36,8 @@ Next step: Implement /api/health with readiness checks and failure tests; docume
 - None identified.
 
 ## Last check results (lint / typecheck / test / build)
-- Database task: migrations applied and repeated safely, seed repeated safely, lint/typecheck passed, 6 environment tests passed. Production build pending.
+- Lint and typecheck passed.
+- Vitest: 8 tests passed (environment validation and health success/failure).
+- Database check passed: migrated tables, utf8mb4, Hangul/emoji, and UTC round-trip.
+- Playwright: 1 HTTP smoke test passed against the app and database. Mobile browser flow is not yet implemented or tested.
+- Production build passed with Next.js 16.5.3/Turbopack and standalone output.
