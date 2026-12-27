@@ -355,20 +355,24 @@ html[data-theme="dark"] .skeleton-shimmer {
 
 ::view-transition-group(site-header),
 ::view-transition-group(member-nav),
-::view-transition-group(admin-sidebar) {
+::view-transition-group(admin-sidebar),
+::view-transition-group(admin-header) {
   animation: none;
   z-index: 60;
 }
 
 ::view-transition-old(site-header),
 ::view-transition-old(member-nav),
-::view-transition-old(admin-sidebar) {
-  display: none;
+::view-transition-old(admin-sidebar),
+::view-transition-old(admin-header) {
+  animation: none;
+  opacity: 0;
 }
 
 ::view-transition-new(site-header),
 ::view-transition-new(member-nav),
-::view-transition-new(admin-sidebar) {
+::view-transition-new(admin-sidebar),
+::view-transition-new(admin-header) {
   animation: none;
 }
 
@@ -447,8 +451,8 @@ html[data-theme="dark"] .skeleton-shimmer {
   ::view-transition-old(*),
   ::view-transition-new(*),
   ::view-transition-group(*) {
-    animation-duration: 0s !important;
-    animation-delay: 0s !important;
+    /* duration: 0s never fires animationend, so the snapshot overlay stays forever. */
+    animation: none !important;
   }
 
   .nav-progress-bar,

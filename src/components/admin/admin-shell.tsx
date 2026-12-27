@@ -107,7 +107,6 @@ export function AdminShell({
                 <Link
                   href={item.href}
                   prefetch
-                  transitionTypes={[active ? "nav-back" : "nav-forward"]}
                   onClick={opts.onNavigate}
                   aria-current={active ? "page" : undefined}
                   className={cn(

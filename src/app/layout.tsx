@@ -12,6 +12,7 @@ import { PageViewTracker } from "@/components/page-view-tracker";
 import { ToastProvider } from "@/components/ui/toast";
 import { contrastingForeground } from "@/lib/color";
 import { themeColors, themeInitScript } from "@/lib/theme";
+import { viewTransitionGuardScript } from "@/lib/view-transition-guard";
 import { buildRootMetadata, websiteJsonLd } from "@/lib/seo";
 import { getCurrentUser } from "@/server/auth/session";
 import { getAppSettings } from "@/server/services/settings";
@@ -68,6 +69,9 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
       <body className="flex min-h-dvh flex-col font-sans antialiased">
         <Script id="theme-init" strategy="beforeInteractive">
           {themeInitScript(settings.appearance.defaultTheme)}
+        </Script>
+        <Script id="view-transition-guard" strategy="beforeInteractive">
+          {viewTransitionGuardScript()}
         </Script>
         <ToastProvider>
           <script

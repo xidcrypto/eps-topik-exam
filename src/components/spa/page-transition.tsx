@@ -6,11 +6,14 @@ import { usePathname } from "next/navigation";
 /**
  * Crossfades page content on App Router navigations.
  * Layout chrome stays outside this boundary so it does not remount.
- * Exam routes skip the animation.
+ * Exam and admin routes skip the animation: a stuck view-transition
+ * snapshot covers the real page and looks like a loading overlay.
  */
 export function PageTransition({ children }: { children: ReactNode }) {
   const pathname = usePathname() || "/";
-  if (pathname.startsWith("/exam/")) return children;
+  if (pathname.startsWith("/exam/") || pathname === "/admin" || pathname.startsWith("/admin/")) {
+    return children;
+  }
 
   return (
     <ViewTransition

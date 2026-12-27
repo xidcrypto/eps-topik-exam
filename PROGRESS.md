@@ -1,7 +1,7 @@
 # Progress
-Last updated: 2026-12-27 16:37 UTC
+Last updated: 2026-12-27 17:10 UTC
 Current phase: 13 — Admin SaaS
-Next step: Phase 13 is complete. Phases 11.2 and 11.3 remain open.
+Next step: Admin overlay fix is live. Phases 11.2 and 11.3 remain open.
 
 ## Phases
 - [x] 1 Setup
@@ -77,6 +77,7 @@ Next step: Phase 13 is complete. Phases 11.2 and 11.3 remain open.
 - Package soft delete sets `deleted_at` and status `draft`, keeps question links, and restore clears `deleted_at` only. Saves are refused while a package is in the trash. Bulk delete requires the exact phrase `HAPUS`.
 - Audit writes and activity reads redact secret-key values and any `$argon2` string to `[redacted]`. Settings changes are logged as `before`/`after` through the same helper. Another admin can be deactivated only when at least one other active admin remains; self-deactivation stays blocked.
 - Media and categories stay under Konten so those tools are not hidden. The public site header and footer are hidden on `/admin`.
+- Admin and exam routes do not use a view transition. A stuck `::view-transition` snapshot covers the real page. Reduced motion uses `animation: none` instead of `0s`, which never finishes the snapshot.
 
 ## Known issues
 - Fullscreen API unsupported on some mobile browsers — full-viewport fixed layout is the fallback.
