@@ -1,7 +1,7 @@
 # Progress
-Last updated: 2026-12-27 16:35 UTC
+Last updated: 2026-12-27 16:55 UTC
 Current phase: 13 — Admin SaaS
-Next step: 13.4 Overview KPIs, sparklines, charts, live exams, and date presets from aggregated queries.
+Next step: 13.5 Reusable data table with URL filters, bulk actions, and CSV/XLSX/PDF export.
 
 ## Phases
 - [x] 1 Setup
@@ -48,7 +48,7 @@ Next step: 13.4 Overview KPIs, sparklines, charts, live exams, and date presets 
 - [x] 13.1 Document requirements in AGENTS.md and PROGRESS.md
 - [x] 13.2 Schema: soft delete, question revisions, indexes for 100k attempts
 - [x] 13.3 Layout: grouped collapsible sidebar, sticky header, breadcrumbs, notifications, profile, mobile drawer
-- [ ] 13.4 Overview: KPI deltas, sparklines, charts, live exams, attention, date presets
+- [x] 13.4 Overview: KPI deltas, sparklines, charts, live exams, attention, date presets
 - [ ] 13.5 Reusable data table: server search/sort/page, column visibility, bulk actions, CSV/XLSX/PDF
 - [ ] 13.6 Question editor: live preview, autosave draft, duplicate, version history
 - [ ] 13.7 Media library (player, unused) and CSV/XLSX import wizard
