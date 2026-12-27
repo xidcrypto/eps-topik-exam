@@ -1,5 +1,5 @@
 # Progress
-Last updated: 2026-12-27 17:40 UTC
+Last updated: 2026-12-27 15:37 UTC
 Current phase: 12 — Light theme, SPA, overlays, motion
 Next step: Phase 12 checks are recorded. Phase 11.2 visual pass and 11.3 full suite remain open.
 
