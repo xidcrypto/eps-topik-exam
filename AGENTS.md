@@ -87,6 +87,45 @@ Rules:
 - Self-built visitor tracking: no raw IPs (hash with a daily salt), ignore bots, delete raw data after retention days (setting), keep daily aggregates, explain it on the privacy page.
 - Sidebar becomes a drawer on mobile.
 
+## 7C. Professional admin SaaS (MANDATORY — `/admin`, UI text in Indonesian, light theme first)
+Upgrade the existing admin dashboard. Do not add a second admin app or a separate login. Keep Server Components, exam lock, and answer-key secrecy.
+
+### A. Layout
+- Collapsible sidebar with grouped menus: **Ringkasan**; **Konten** (soal, paket, pengumuman); **Peserta**; **Laporan** (hasil, rekap, pengunjung, analisis); **Sistem** (pengaturan, admin, log).
+- Sticky header with breadcrumbs, command palette (Ctrl/Cmd+K), notifications, and a profile menu.
+- Mobile: drawer sidebar, tables become cards, filters in a bottom sheet.
+
+### B. Overview
+- KPI cards with change versus the previous period and sparklines.
+- Charts: registrations, attempts, pass rate, score distribution, section performance.
+- Live panel: exams in progress, remaining time, violations.
+- Recent activity and a “needs attention” list (pending accounts, broken audio, hardest questions).
+- Global date-range picker with presets. Day boundaries follow the site timezone.
+
+### C. Data tables (one reusable component)
+- Server-side search, filters, sorting, and pagination.
+- Column visibility, sticky header, bulk actions, and filters saved in the URL.
+- CSV, XLSX, and PDF export that respects the active filters and stays safe from formula injection.
+
+### D. Management
+- Question editor with a live exam preview, autosave draft, duplicate, and version history.
+- Media library with an audio player and unused-file detection.
+- CSV/XLSX import wizard: upload, map columns, validate, preview, import.
+- Package builder with drag and drop and a completeness check.
+- Member profile with score history, attempts, sessions, and actions.
+- Printable result report and a practice certificate, clearly marked as not official.
+
+### E. Admin security
+- Roles stay `admin` and `member`. Re-check the admin role on the server for every action and export.
+- Confirmation for risky actions; typed confirmation for bulk delete; soft delete with restore.
+- Audit log stores before and after values. Never log passwords, hashes, session tokens, or device tokens.
+- Prevent removing or deactivating the last active admin.
+
+### F. Quality
+- Real database data only. Indexes and aggregated queries must stay fast with 100k attempts (do not load every attempt row into the overview).
+- Skeleton, empty, and error states. Consistent spacing and typography. Indonesian date and number formats. No currency.
+- Tests cover export safety, last-admin protection, audit redaction, and soft delete. End the phase with lint, typecheck, test, and build, and record the real results.
+
 ## 7A. Single Login For All Roles (MANDATORY)
 - One login page at `/login` for admin and member. No separate admin login page or route. No role selector on the form.
 - After verifying email and password, the server reads `role` from the database.
@@ -282,6 +321,7 @@ Each phase ends only when its checks pass.
 | 10 | Exam lock (section 10B): rules screen, lockdown layout, violations, device bind, admin force-end | Lock integrity tests pass |
 | 11 | Quality (section 10C): Playwright lock/resume, 375/1440 theme review, full check suite | Lighthouse/mobile and checks green |
 | 12 | Light theme, SPA, overlays, motion (section 10D) | Theme does not follow the system; navigation feels instant; overlays and motion respect exam lock |
+| 13 | Admin SaaS (section 7C): layout, overview, data tables, management, security | Professional `/admin` on real data; exports and last-admin checks tested |
 
 ## 13. Checkpoint Rules (MANDATORY)
 The session can end at any moment (token or context limit), so never wait until the end of a phase to save.
@@ -318,7 +358,7 @@ Next step: <exact action, file path, command>
 ## Last check results (lint / typecheck / test / build)
 ```
 
-(Also track phases 9–12 Premium UI / Exam lock / Quality / Light theme, SPA, overlays, and motion when those are active.)
+(Also track phases 9–13 Premium UI / Exam lock / Quality / Light theme, SPA, overlays, motion, and admin SaaS when those are active.)
 
 ## 15. Working Style
 - Write complete, runnable code: no partial snippets, `TODO`s, or dead buttons.
@@ -339,6 +379,7 @@ Next step: <exact action, file path, command>
 - In-app navigation uses the App Router without full reloads; header, sidebar, and bottom nav persist; exam questions switch instantly.
 - Overlays trap focus and close on back first; exam choice dialogs cannot be dismissed by Esc or the backdrop.
 - Motion is transform/opacity only, skipped under reduced motion, and absent as decoration on the exam screen.
+- Admin dashboard matches section 7C: grouped shell, overview from aggregated queries, reusable filtered tables with CSV/XLSX/PDF export, soft delete with restore, and last-admin protection. UI text is Indonesian.
 
 <!-- BEGIN:nextjs-agent-rules -->
 

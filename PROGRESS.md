@@ -1,7 +1,7 @@
 # Progress
-Last updated: 2026-12-27 15:37 UTC
-Current phase: 12 — Light theme, SPA, overlays, motion
-Next step: Phase 12 checks are recorded. Phase 11.2 visual pass and 11.3 full suite remain open.
+Last updated: 2026-12-27 16:05 UTC
+Current phase: 13 — Admin SaaS
+Next step: 13.2 Schema: soft delete, question revisions, attempt indexes (migration 0009).
 
 ## Phases
 - [x] 1 Setup
@@ -16,6 +16,7 @@ Next step: Phase 12 checks are recorded. Phase 11.2 visual pass and 11.3 full su
 - [x] 10 Exam lock
 - [ ] 11 Quality
 - [x] 12 Light theme, SPA, overlays, motion
+- [ ] 13 Admin SaaS
 
 ## Current phase tasks
 ### Phase 9 — Premium UI/UX
@@ -43,6 +44,18 @@ Next step: Phase 12 checks are recorded. Phase 11.2 visual pass and 11.3 full su
 - [x] 12.5 Motion: stagger, hover, counters, confetti, blobs/glass on landing+login only; exam stays calm
 - [x] 12.6 lint, typecheck, test, build; record real results
 
+### Phase 13 — Admin SaaS (section 7C)
+- [x] 13.1 Document requirements in AGENTS.md and PROGRESS.md
+- [ ] 13.2 Schema: soft delete, question revisions, indexes for 100k attempts
+- [ ] 13.3 Layout: grouped collapsible sidebar, sticky header, breadcrumbs, notifications, profile, mobile drawer
+- [ ] 13.4 Overview: KPI deltas, sparklines, charts, live exams, attention, date presets
+- [ ] 13.5 Reusable data table: server search/sort/page, column visibility, bulk actions, CSV/XLSX/PDF
+- [ ] 13.6 Question editor: live preview, autosave draft, duplicate, version history
+- [ ] 13.7 Media library (player, unused) and CSV/XLSX import wizard
+- [ ] 13.8 Package builder drag-and-drop, member profile, printable report and practice certificate
+- [ ] 13.9 Security: last admin, typed bulk delete, audit before/after, soft delete restore
+- [ ] 13.10 Tests plus lint, typecheck, test, and build; record real results
+
 ## Decisions
 - Phases 9→10→11 sequential; commit after each numbered task. Phase 12 was requested before 11.2/11.3 and is implemented now; 11.2/11.3 stay open.
 - Design tokens stay CSS variables; primary still comes from admin appearance settings.
@@ -57,6 +70,7 @@ Next step: Phase 12 checks are recorded. Phase 11.2 visual pass and 11.3 full su
 - Overlay history is disabled on `/exam/*` so exam lock keeps owning the back button.
 - Optimistic UI is limited to answer select and unsure flag. Submit and scores wait for the server.
 - Motion animates transform and opacity only. Chart and progress fills use scaleX/scaleY. Blobs and glass stay on landing and login/register.
+- Phase 13 keeps one admin app and one login. Soft delete uses `deleted_at` on questions, packages, and media. Pending accounts are inactive members (approval already sets `active=false`). Overview numbers are SQL aggregates, not full attempt scans. PDF export is a real file and sanitizes formula-like cells. Deactivating another admin is allowed only when another active admin remains.
 
 ## Known issues
 - Fullscreen API unsupported on some mobile browsers — full-viewport fixed layout is the fallback.
