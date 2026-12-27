@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
 import { sql } from "drizzle-orm";
 import { parseEnvironment } from "../src/lib/validation/env";
@@ -96,6 +96,48 @@ const sampleQuestions: SampleQuestion[] = [
   { section: "listening", category: "기초 듣기", prompt: "남자의 취미는? (오디오 자리 표시)", explanation: "[오디오 자리 표시] 남자의 취미는 축구입니다.", choices: ["축구", "요리", "그림", "노래"], correct: 1, audioPlaceholder: true },
 ];
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function ensureReadingSimulationPackage(db: any) {
+  const readingTitle = "Paket Sampel Membaca (simulasi)";
+  const existingReading = await db.select({ id: packages.id }).from(packages)
+    .where(eq(packages.title, readingTitle))
+    .limit(1);
+  if (existingReading.length) return;
+
+  const publishedReading = await db
+    .select({ id: questions.id })
+    .from(questions)
+    .innerJoin(categories, eq(categories.id, questions.categoryId))
+    .where(and(eq(categories.section, "reading"), eq(questions.status, "published")))
+    .orderBy(asc(questions.createdAt))
+    .limit(20);
+  if (!publishedReading.length) return;
+
+  const now = new Date();
+  const readingPackageId = randomUUID();
+  await db.insert(packages).values({
+    id: readingPackageId,
+    title: readingTitle,
+    description:
+      "20 soal membaca sampel untuk mode simulasi. Bukan soal resmi HRD Korea. Listening tidak disertakan sampai audio tersedia.",
+    config: {
+      ...DEFAULT_PACKAGE_CONFIG,
+      sectionOrder: ["reading"],
+    },
+    status: "published",
+    createdAt: now,
+    updatedAt: now,
+  });
+  await db.insert(packageQuestions).values(
+    publishedReading.map((row: { id: string }, index: number) => ({
+      packageId: readingPackageId,
+      questionId: row.id,
+      position: index + 1,
+    })),
+  );
+  console.log(`Published reading simulation package seeded (${publishedReading.length} questions).`);
+}
+
 async function main() {
   const env = parseEnvironment(process.env);
   const pool = createDatabasePool(env.DATABASE_URL);
@@ -110,75 +152,78 @@ async function main() {
     const existingSample = await db.select({ id: packages.id }).from(packages)
       .where(eq(packages.title, "Paket Sampel EPS-TOPIK (bukan soal resmi)"))
       .limit(1);
-    if (existingSample.length) {
-      console.log("Sample package already present. Settings ensured; sample content left unchanged.");
-      return;
-    }
 
-    if (sampleQuestions.length !== 40) {
-      throw new Error(`Expected 40 sample questions, got ${sampleQuestions.length}.`);
-    }
+    if (!existingSample.length) {
+      if (sampleQuestions.length !== 40) {
+        throw new Error(`Expected 40 sample questions, got ${sampleQuestions.length}.`);
+      }
 
-    const now = new Date();
-    const categoryIds = new Map<string, string>();
-    const questionIds: string[] = [];
+      const now = new Date();
+      const categoryIds = new Map<string, string>();
+      const questionIds: string[] = [];
 
-    await db.transaction(async (tx) => {
-      for (const item of sampleQuestions) {
-        const cacheKey = `${item.section}:${item.category}`;
-        let categoryId = categoryIds.get(cacheKey);
-        if (!categoryId) {
-          categoryId = randomUUID();
-          await tx.insert(categories).values({
-            id: categoryId,
-            name: item.category,
-            section: item.section,
+      await db.transaction(async (tx) => {
+        for (const item of sampleQuestions) {
+          const cacheKey = `${item.section}:${item.category}`;
+          let categoryId = categoryIds.get(cacheKey);
+          if (!categoryId) {
+            categoryId = randomUUID();
+            await tx.insert(categories).values({
+              id: categoryId,
+              name: item.category,
+              section: item.section,
+              createdAt: now,
+            });
+            categoryIds.set(cacheKey, categoryId);
+          }
+
+          const questionId = randomUUID();
+          questionIds.push(questionId);
+          await tx.insert(questions).values({
+            id: questionId,
+            categoryId,
+            prompt: item.prompt,
+            passage: item.passage ?? null,
+            explanation: item.explanation,
+            // Listening audio is a labeled placeholder until real files are uploaded.
+            status: item.section === "listening" ? "draft" : "published",
             createdAt: now,
+            updatedAt: now,
           });
-          categoryIds.set(cacheKey, categoryId);
+          await tx.insert(options).values(item.choices.map((text, index) => ({
+            id: randomUUID(),
+            questionId,
+            position: index + 1,
+            text,
+            isCorrect: item.correct === index + 1,
+          })));
         }
 
-        const questionId = randomUUID();
-        questionIds.push(questionId);
-        await tx.insert(questions).values({
-          id: questionId,
-          categoryId,
-          prompt: item.prompt,
-          passage: item.passage ?? null,
-          explanation: item.explanation,
-          // Listening audio is a labeled placeholder until real files are uploaded.
-          status: item.section === "listening" ? "draft" : "published",
+        const packageId = randomUUID();
+        await tx.insert(packages).values({
+          id: packageId,
+          title: "Paket Sampel EPS-TOPIK (bukan soal resmi)",
+          description:
+            "Paket contoh asli untuk uji coba platform. Bukan soal ujian resmi HRD Korea. Soal listening masih draf karena audio bertanda placeholder.",
+          config: DEFAULT_PACKAGE_CONFIG,
+          status: "draft",
           createdAt: now,
           updatedAt: now,
         });
-        await tx.insert(options).values(item.choices.map((text, index) => ({
-          id: randomUUID(),
+        await tx.insert(packageQuestions).values(questionIds.map((questionId, index) => ({
+          packageId,
           questionId,
           position: index + 1,
-          text,
-          isCorrect: item.correct === index + 1,
         })));
-      }
-
-      const packageId = randomUUID();
-      await tx.insert(packages).values({
-        id: packageId,
-        title: "Paket Sampel EPS-TOPIK (bukan soal resmi)",
-        description:
-          "Paket contoh asli untuk uji coba platform. Bukan soal ujian resmi HRD Korea. Soal listening masih draf karena audio bertanda placeholder.",
-        config: DEFAULT_PACKAGE_CONFIG,
-        status: "draft",
-        createdAt: now,
-        updatedAt: now,
       });
-      await tx.insert(packageQuestions).values(questionIds.map((questionId, index) => ({
-        packageId,
-        questionId,
-        position: index + 1,
-      })));
-    });
 
-    console.log("Settings ensured. Sample package seeded: 20 reading (published) + 20 listening (draft, audio placeholder).");
+      console.log("Full sample package seeded: 20 reading (published) + 20 listening (draft, audio placeholder).");
+    } else {
+      console.log("Full sample package already present; left unchanged.");
+    }
+
+    await ensureReadingSimulationPackage(db);
+    console.log("Settings ensured.");
   } finally {
     await pool.end();
   }

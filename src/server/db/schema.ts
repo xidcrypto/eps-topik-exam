@@ -12,9 +12,11 @@ import {
   varchar,
 } from "drizzle-orm/mysql-core";
 import type { PackageConfig } from "@/lib/package-config";
+import type { AttemptScores } from "@/lib/scoring";
 
 export type { PackageConfig } from "@/lib/package-config";
 export { DEFAULT_PACKAGE_CONFIG } from "@/lib/package-config";
+export type { AttemptScores } from "@/lib/scoring";
 
 // Store instants as UTC. Datetime avoids MySQL TIMESTAMP's 2038 limit.
 export const users = mysqlTable("users", {
@@ -134,5 +136,69 @@ export const auditLogs = mysqlTable("audit_logs", {
 }, (table) => [
   index("audit_logs_actor_idx").on(table.actorId),
   index("audit_logs_created_idx").on(table.createdAt),
+]);
+
+/** Full question + key snapshot frozen when an attempt starts (server-only; never send keys mid-attempt). */
+export type AttemptSnapshotOption = {
+  id: string;
+  position: number;
+  text: string | null;
+  imageId: string | null;
+  isCorrect: boolean;
+};
+
+export type AttemptSnapshotQuestion = {
+  id: string;
+  position: number;
+  section: "reading" | "listening";
+  categoryId: string;
+  categoryName: string;
+  prompt: string;
+  passage: string | null;
+  imageId: string | null;
+  audioId: string | null;
+  explanation: string | null;
+  options: AttemptSnapshotOption[];
+};
+
+/** ISO timestamps keyed by section; server owns deadlines, browser timer is display only. */
+export type AttemptSectionDeadlines = Partial<Record<"reading" | "listening", string>>;
+
+export const attempts = mysqlTable("attempts", {
+  id: varchar("id", { length: 36 }).primaryKey(),
+  userId: varchar("user_id", { length: 36 }).notNull().references(() => users.id, { onDelete: "cascade" }),
+  packageId: varchar("package_id", { length: 36 }).notNull().references(() => packages.id, { onDelete: "restrict" }),
+  packageTitle: varchar("package_title", { length: 200 }).notNull(),
+  mode: mysqlEnum("mode", ["simulation", "practice"]).notNull(),
+  status: mysqlEnum("status", ["in_progress", "submitted", "expired"]).notNull().default("in_progress"),
+  config: json("config").$type<PackageConfig>().notNull(),
+  snapshot: json("snapshot").$type<AttemptSnapshotQuestion[]>().notNull(),
+  currentSection: mysqlEnum("current_section", ["reading", "listening"]),
+  sectionStartedAt: datetime("section_started_at", { mode: "date", fsp: 3 }),
+  sectionDeadlines: json("section_deadlines").$type<AttemptSectionDeadlines>().notNull(),
+  scores: json("scores").$type<AttemptScores>(),
+  startedAt: datetime("started_at", { mode: "date", fsp: 3 }).notNull(),
+  submittedAt: datetime("submitted_at", { mode: "date", fsp: 3 }),
+  createdAt: datetime("created_at", { mode: "date", fsp: 3 }).notNull(),
+  updatedAt: datetime("updated_at", { mode: "date", fsp: 3 }).notNull(),
+}, (table) => [
+  index("attempts_user_idx").on(table.userId),
+  index("attempts_package_idx").on(table.packageId),
+  index("attempts_status_idx").on(table.status),
+  index("attempts_user_status_idx").on(table.userId, table.status),
+  index("attempts_started_idx").on(table.startedAt),
+]);
+
+export const attemptAnswers = mysqlTable("attempt_answers", {
+  attemptId: varchar("attempt_id", { length: 36 }).notNull().references(() => attempts.id, { onDelete: "cascade" }),
+  questionId: varchar("question_id", { length: 36 }).notNull(),
+  optionId: varchar("option_id", { length: 36 }),
+  flagged: boolean("flagged").notNull().default(false),
+  audioPlays: int("audio_plays", { unsigned: true }).notNull().default(0),
+  locked: boolean("locked").notNull().default(false),
+  updatedAt: datetime("updated_at", { mode: "date", fsp: 3 }).notNull(),
+}, (table) => [
+  primaryKey({ columns: [table.attemptId, table.questionId], name: "attempt_answers_pk" }),
+  index("attempt_answers_attempt_idx").on(table.attemptId),
 ]);
 

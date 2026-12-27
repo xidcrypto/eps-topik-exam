@@ -4,7 +4,7 @@ An independent EPS-TOPIK practice website for Indonesian workers. UI text is Ind
 
 ## Current scope
 
-Phases 1–3 provide the application shell, authentication, admin content management (categories, media, questions, packages, CSV import), sample seed package, responsive UI with motion, and SEO foundations (`metadata`, Open Graph image, `sitemap.xml`, `robots.txt`, JSON-LD). Exam attempts and student practice modes are later phases. See `PROGRESS.md` for verified status and the next task.
+Phases 1–4 provide the application shell, authentication, admin content management, sample packages, responsive UI/SEO, and the **simulation exam engine** (server timers, autosave, integrity rules, scoring, resume). Practice mode polish and full history analytics are Phase 5. See `PROGRESS.md` for verified status and the next task.
 
 ## Requirements
 
@@ -40,7 +40,7 @@ pnpm dev
 
 Open <http://localhost:3000>. Development and production commands bind to localhost by default. The database is also bound to localhost and persists in the `mysql_data` Docker volume. `docker compose stop` stops it without deleting data. Changing environment passwords does not change existing database accounts in an initialized volume.
 
-`db:seed` inserts missing initial settings without overwriting existing values, and seeds one **sample** package (20 reading + 20 listening) labeled as non-official. Listening items stay draft until real audio is uploaded (placeholders are labeled). It does not create an administrator. Registration starts closed until you run `pnpm registration:open`.
+`db:seed` inserts missing initial settings without overwriting existing values, seeds one full **sample** package (20 reading + 20 listening, draft overall because listening audio is placeholder), and a **published reading-only simulation package** so students can start timed exams. Listening items stay draft until real audio is uploaded. It does not create an administrator. Registration starts closed until you run `pnpm registration:open`.
 
 ## Create an administrator
 
@@ -66,6 +66,16 @@ pnpm registration:close
 ```
 
 Closed registration hides the form and is also enforced in the register Server Action. Opening registration does not create accounts by itself.
+
+## Student simulation exam
+
+Published packages appear on `/dashboard`. **Mulai simulasi** starts (or resumes) a timed attempt:
+
+- Server owns section deadlines; the browser timer is display-only.
+- Answers autosave; “ragu” flags are supported; late writes past the deadline (+5 s tolerance) are rejected.
+- Answer keys and explanations are never sent while the attempt is in progress.
+- Submit is idempotent; results open at `/results/[attemptId]` with review at `/results/[attemptId]/review`.
+- Students can only open their own attempts. Audio plays are counted on the server (max 3 per question).
 
 ## Admin content
 
