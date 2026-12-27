@@ -1,11 +1,11 @@
 # Progress
-Last updated: 2026-12-27 11:22 UTC
-Current phase: 2 — Auth and roles
-Next step: Implement cookie adapters, Server Actions, Indonesian auth forms, and student/admin pages; test guarded entry points and mobile browser flows.
+Last updated: 2026-12-27 13:10 UTC
+Current phase: 2 — Auth and roles (complete)
+Next step: Start Phase 3 — split admin content tasks, then implement categories, media, questions, packages, CSV import, and the sample seed package.
 
 ## Phases
 - [x] 1 Setup
-- [ ] 2 Auth and roles
+- [x] 2 Auth and roles
 - [ ] 3 Admin content
 - [ ] 4 Exam engine
 - [ ] 5 Results and practice
@@ -15,9 +15,9 @@ Next step: Implement cookie adapters, Server Actions, Indonesian auth forms, and
 
 ## Current phase tasks
 - [x] Implement authentication validation, Argon2id, database sessions, and durable rate limiting.
-- [ ] Add register/login/logout Server Actions, Indonesian forms, and student/admin guards.
-- [ ] Add administrator creation and registration-control CLI commands; update documentation.
-- [ ] Verify mobile auth flows, access control, lint, typecheck, tests, migrations, and production build.
+- [x] Add register/login/logout Server Actions, Indonesian forms, and student/admin guards.
+- [x] Add administrator creation and registration-control CLI commands; update documentation.
+- [x] Verify mobile auth flows, access control, lint, typecheck, tests, migrations, and production build.
 
 ## Decisions
 - Phase 1 is complete. This session implements Phase 2 only.
@@ -35,16 +35,20 @@ Next step: Implement cookie adapters, Server Actions, Indonesian auth forms, and
 - Sessions expire after 7 days, store only SHA-256 token hashes, rotate on login, and recheck active status/current role on every lookup.
 - Durable MySQL rate limits: 10 login attempts or 3 registrations per email per 15 minutes; shared 100 attempts/minute budget bounds hashing work across rotating emails. No IP headers are trusted or stored.
 - Integration/browser tests use a separate eps_topik_test database via ignored .env.test; fixture users are removed afterward.
+- Auth actions enforce the configured APP_URL origin, accept only validated credentials, and use server-selected redirects. Production cookies are always Secure/httpOnly/SameSite=Lax.
+- Guards are at protected page/data entry points, not only layouts or proxy. No proxy is needed for Phase 2.
+- Administrators are created only with `pnpm admin:create` using `ADMIN_PASSWORD` or stdin. Public registration always creates students.
+- Registration open/close is controlled with `pnpm registration:open` and `pnpm registration:close`; the setting is enforced in the service layer.
 
 ## Known issues
 - None identified.
 
 ## Last check results (lint / typecheck / test / build)
-- Phase 2 authentication services: lint/typecheck passed, 12 unit tests and 6 real-MySQL integration tests passed. New rate-limit migration applied to development and isolated test databases. UI/build checks pending.
-- Lint and typecheck passed.
-- Vitest: 8 tests passed (environment validation and health success/failure).
-- Database check passed: migrated tables, utf8mb4, Hangul/emoji, and UTC round-trip.
-- Playwright: 1 HTTP smoke test passed against the app and database. Mobile browser flow is not yet implemented or tested.
-- Production build passed with Next.js 16.5.3/Turbopack and standalone output.
-- Production server smoke passed: homepage 200 and database readiness 200. Temporary test servers were stopped afterward; MySQL remains running.
-- Frozen-lockfile install, migration rerun, and git diff whitespace check passed.
+- Phase 2 final: lint and typecheck passed.
+- Vitest unit: 21 tests passed.
+- Vitest integration: 6 real-MySQL auth tests passed.
+- Database check passed: migrated tables, utf8mb4, Hangul/emoji, UTC round-trip.
+- Playwright: 4 tests passed at 375px (registration, login/logout, replay rejection, expiry, admin denial/access, role changes, deactivation, closed registration, rate limits, HTTP readiness).
+- Production build passed with Next.js 16.5.3/Turbopack and standalone output. Routes: `/`, `/login`, `/register`, `/privacy`, `/dashboard`, `/admin`, `/api/health`.
+- CLI verified: `registration:open`, `registration:close`, `admin:create` success path, and short-password rejection without leaking credentials.
+- Temporary verification admin removed from the development database afterward.

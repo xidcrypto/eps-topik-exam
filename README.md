@@ -4,7 +4,7 @@ An independent EPS-TOPIK practice website for Indonesian workers. UI text is Ind
 
 ## Current scope
 
-Phase 1 provides the Next.js application shell, system light/dark theme, Noto Sans KR, validated environment, MySQL database, versioned migrations, and readiness endpoint. Authentication, exam content, and dashboards are later phases. See `PROGRESS.md` for verified status and the next task.
+Phases 1–2 provide the Next.js application shell, system light/dark theme, Noto Sans KR, validated environment, MySQL database, versioned migrations, readiness endpoint, student registration/login/logout, database sessions, and admin access guards. Exam content and full dashboards are later phases. See `PROGRESS.md` for verified status and the next task.
 
 ## Requirements
 
@@ -13,6 +13,7 @@ Phase 1 provides the Next.js application shell, system light/dark theme, Noto Sa
 - Docker Engine with Docker Compose v2
 - Port 3306 available locally
 - Network access during installation and builds (`next/font` downloads Noto Sans KR at build time)
+- Playwright Chromium for browser E2E (`pnpm exec playwright install chromium`)
 
 ## Fresh local installation
 
@@ -33,28 +34,66 @@ docker compose up -d --wait
 pnpm db:migrate
 pnpm db:seed
 pnpm db:check
+pnpm registration:open
 pnpm dev
 ```
 
 Open <http://localhost:3000>. Development and production commands bind to localhost by default. The database is also bound to localhost and persists in the `mysql_data` Docker volume. `docker compose stop` stops it without deleting data. Changing environment passwords does not change existing database accounts in an initialized volume.
 
-`db:seed` inserts missing initial settings without overwriting existing values. It does not create an administrator. The sample question package will be added in Phase 3.
+`db:seed` inserts missing initial settings without overwriting existing values. It does not create an administrator. Registration starts closed until you run `pnpm registration:open`. The sample question package will be added in Phase 3.
+
+## Create an administrator
+
+There is no default admin password. Create the first administrator after migrations:
+
+```bash
+ADMIN_PASSWORD='choose-a-long-passphrase' pnpm admin:create --email admin@example.com --name "Admin Site"
+```
+
+Or pipe the password so it never appears in shell history:
+
+```bash
+printf '%s' 'choose-a-long-passphrase' | pnpm admin:create --email admin@example.com --name "Admin Site"
+```
+
+Passwords must be 12–128 characters. The script refuses to overwrite an existing email and never prints the password. Sign in at `/login`. Students never receive the admin role through public registration.
+
+## Registration control
+
+```bash
+pnpm registration:open
+pnpm registration:close
+```
+
+Closed registration hides the form and is also enforced in the register Server Action. Opening registration does not create accounts by itself.
 
 ## Environment
 
 | Variable | Purpose |
 | --- | --- |
 | `DATABASE_URL` | MySQL connection URL, required by app and database scripts |
-| `APP_URL` | HTTP(S) origin for the application |
+| `APP_URL` | HTTP(S) origin for the application and trusted Server Action origin checks |
 | `STORAGE_DIR` | Private media directory, defaults to `./storage` |
 | `MYSQL_DATABASE`, `MYSQL_USER`, `MYSQL_PASSWORD` | Local Compose database setup |
 | `MYSQL_ROOT_PASSWORD` | Local MySQL administrative password |
+| `ADMIN_PASSWORD` | One-shot password for `pnpm admin:create` only; never commit it |
 
 Next.js loads `.env` automatically. Database scripts load the same file. Startup validates application variables with Zod; errors report field names without credential values. Storage belongs outside `public/` and is gitignored.
 
+Set `APP_URL` to the exact origin users open in the browser (scheme, host, and port). Auth Server Actions reject requests whose `Origin` does not match.
+
+## Authentication
+
+- Students register and sign in with email and password.
+- Passwords are hashed with Argon2id. Session cookies are `httpOnly`, `SameSite=Lax`, path `/`, and `Secure` in production or when `APP_URL` is HTTPS.
+- Session tokens are random; only SHA-256 hashes are stored. Sessions last 7 days, rotate on login, and are revoked on logout.
+- Every protected page reloads the current user from the database and rechecks active status and role.
+- Login and registration are rate limited in MySQL. No client-provided IP headers are trusted or stored for this feature.
+- Public UI text is Indonesian. See `/privacy` for the current privacy notice.
+
 ## Database workflow
 
-Schema definitions live in `src/server/db/schema.ts`. The initial tables are `users`, `sessions`, and `settings`; additional tables will arrive in the feature phases that use them.
+Schema definitions live in `src/server/db/schema.ts`. Current tables include `users`, `sessions`, `settings`, and `auth_rate_limits`; additional tables will arrive in the feature phases that use them.
 
 ```bash
 # After changing the schema:
@@ -67,20 +106,41 @@ Use migrations only, never `drizzle-kit push` or edits to previously applied mig
 
 `pnpm db:check` verifies tables/collations and round-trips Korean text, emoji, and a UTC timestamp inside a rolled-back transaction. It creates no permanent test users.
 
+## Tests
+
+Unit tests use the main app environment only through mocked boundaries. Integration and Playwright tests use a separate MySQL database so they never modify real student accounts.
+
+```bash
+# Once per machine/database volume:
+docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql -u root -e "CREATE DATABASE IF NOT EXISTS eps_topik_test CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci; GRANT ALL PRIVILEGES ON eps_topik_test.* TO '\''eps_topik'\''@'\''%'\'';"'
+
+# Create ignored .env.test from your development credentials, pointing at eps_topik_test:
+# DATABASE_URL=mysql://eps_topik:...@127.0.0.1:3306/eps_topik_test
+# APP_URL=http://127.0.0.1:3100
+# STORAGE_DIR=./storage
+chmod 600 .env.test
+node --env-file=.env.test node_modules/drizzle-kit/bin.cjs migrate
+pnpm exec playwright install chromium
+```
+
+`.env.test` is gitignored. The database name must end with `_test`.
+
 ## Verification
 
 ```bash
 pnpm lint
 pnpm typecheck
 pnpm test
+pnpm test:integration
 pnpm db:check
 pnpm test:e2e
 pnpm build
 pnpm start
 ```
 
-The Phase 1 Playwright smoke test uses HTTP requests and starts a dev server on port 3100; browser binaries are not needed yet. The configuration sets a 375px viewport for future browser flows. `pnpm test` tests environment validation and health responses, including sanitized database failures.
-
-`GET /api/health` queries a migrated table and returns uncached `200` with `{"status":"ok","database":"ok"}` or `503` with `{"status":"unavailable","database":"unavailable"}`. It exposes no database credentials or error details.
+- `pnpm test` covers environment validation, password/session primitives, action boundaries, and guards.
+- `pnpm test:integration` exercises real MySQL auth flows against `eps_topik_test`.
+- `pnpm test:e2e` starts the app on port 3100 with `APP_URL=http://127.0.0.1:3100` from `.env.test` and runs mobile-viewport browser checks for registration, login/logout, session replay rejection, admin denial/access, registration closure, and rate limits. Fixture users are removed afterward.
+- `GET /api/health` queries a migrated table and returns uncached `200` with `{"status":"ok","database":"ok"}` or `503` with `{"status":"unavailable","database":"unavailable"}`. It exposes no database credentials or error details.
 
 Production build uses standalone output. `pnpm start` runs the built app locally; service/proxy setup and backups are part of Phase 8.
