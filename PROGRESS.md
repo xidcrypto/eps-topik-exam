@@ -1,7 +1,7 @@
 # Progress
-Last updated: 2026-12-27 17:45 UTC
+Last updated: 2026-12-27 18:05 UTC
 Current phase: 14 — Compact member screens
-Next step: Phase 14 checks passed. Phases 11.2 and 11.3 remain open. E2E was not re-run after the selector updates.
+Next step: Phases 11.2 and 11.3 remain open.
 
 ## Phases
 - [x] 1 Setup
@@ -96,7 +96,7 @@ Next step: Phase 14 checks passed. Phases 11.2 and 11.3 remain open. E2E was not
 - Phase 11.2 visual review and 11.3 full check suite are not finished.
 
 ## Last check results (lint / typecheck / test / build)
-- Phase 14.6 (2026-12-27 17:42 UTC): lint OK · typecheck OK · unit 71/71 · build OK (Next.js 16.5.3). Screenshots at 375/430/1440: no horizontal overflow; header 57–65 px, one row; short exam question fits at 375×667 without scrolling; result score, counts, and time used fit above the fold at 375. E2E not re-run after selector updates. `eps-topik` and `exam-mysql-1` restarted; `/api/health` returned `{"status":"ok","database":"ok"}`.
+- Phase 14.6 (2026-12-27 18:05 UTC): lint OK · typecheck OK · unit 71/71 · build OK (Next.js 16.5.3). E2E re-run of the two logout failures: 2/2 passed after portaling overlays above the bottom nav. Screenshots at 375/430/1440: no horizontal overflow. `eps-topik` and `exam-mysql-1` restarted; `/api/health` returned `{"status":"ok","database":"ok"}`.
 - Phase 13.10 (2026-12-27 16:37 UTC): lint OK · typecheck OK · unit 71/71 · build OK (Next.js 16.5.3). Integration and e2e not re-run; phases 11.2 and 11.3 stay open.
 - Phase 12.6 (2026-12-27): lint OK · typecheck OK · unit 52/52 · build OK (Next.js 16.5.3). Integration and e2e not re-run in this step.
 - Phase 11.1 e2e: 7/7 passed (auth, exam lock/resume/auto-submit, health)

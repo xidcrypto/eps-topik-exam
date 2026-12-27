@@ -4,6 +4,7 @@ import { useId, type ReactNode } from "react";
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { OverlayPortal } from "@/components/ui/overlay-portal";
 import { useOverlay } from "@/components/ui/use-overlay";
 
 export function Drawer({
@@ -26,6 +27,7 @@ export function Drawer({
   if (!open) return null;
 
   return (
+    <OverlayPortal>
     <div className="fixed inset-0 z-[100]" role="presentation">
       <button
         type="button"
@@ -56,5 +58,6 @@ export function Drawer({
         {children}
       </div>
     </div>
+    </OverlayPortal>
   );
 }

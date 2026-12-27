@@ -4,6 +4,7 @@ import { useId, type ReactNode } from "react";
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { OverlayPortal } from "@/components/ui/overlay-portal";
 import { useOverlay } from "@/components/ui/use-overlay";
 
 /** Bottom sheet. On /exam the history entry is skipped so exam lock keeps the back button. */
@@ -27,6 +28,7 @@ export function Sheet({
   if (!open) return null;
 
   return (
+    <OverlayPortal>
     <div className="fixed inset-0 z-[100] flex items-end" role="presentation">
       <button
         type="button"
@@ -62,5 +64,6 @@ export function Sheet({
         {children}
       </div>
     </div>
+    </OverlayPortal>
   );
 }

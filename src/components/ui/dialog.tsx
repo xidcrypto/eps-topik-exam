@@ -4,6 +4,7 @@ import { useId, type HTMLAttributes, type ReactNode } from "react";
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { OverlayPortal } from "@/components/ui/overlay-portal";
 import { useOverlay } from "@/components/ui/use-overlay";
 
 type DialogProps = {
@@ -43,6 +44,7 @@ export function Dialog({
   if (!open) return null;
 
   return (
+    <OverlayPortal>
     <div className="fixed inset-0 z-[100] flex items-end justify-center p-0 sm:items-center sm:p-4" role="presentation">
       <button
         type="button"
@@ -93,6 +95,7 @@ export function Dialog({
         {footer ? <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">{footer}</div> : null}
       </div>
     </div>
+    </OverlayPortal>
   );
 }
 
