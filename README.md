@@ -174,7 +174,8 @@ pnpm build
 pnpm start
 ```
 
-- `pnpm test` covers environment validation, password/session primitives, content validation/CSV, action boundaries, and guards.
+- `pnpm test` covers environment validation, password/session primitives, content validation/CSV, scoring/integrity helpers, action boundaries, and guards.
+- `pnpm test:integration` includes real-MySQL exam engine checks (no key leak, late answer rejection, idempotent submit).
 - `pnpm test:integration` exercises real MySQL auth flows against `eps_topik_test`.
 - `pnpm test:e2e` starts the app on port 3100 with `APP_URL=http://127.0.0.1:3100` from `.env.test` and runs mobile-viewport browser checks.
 - `GET /api/health` queries a migrated table and returns uncached `200` with `{"status":"ok","database":"ok"}` or `503` with `{"status":"unavailable","database":"unavailable"}`. It exposes no database credentials or error details.
