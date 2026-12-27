@@ -201,7 +201,8 @@ test("mobile register → simulation → answer → submit → result", async ({
 
   // Another member must not open this result (403 → dashboard redirect).
   const resultUrl = page.url();
-  await page.locator("header").getByRole("button", { name: "Keluar", exact: true }).click();
+  await page.getByRole("button", { name: "Menu", exact: true }).click();
+  await page.getByRole("button", { name: "Keluar", exact: true }).click();
   await expect(page).toHaveURL(/\/login$/, { timeout: 15_000 });
 
   const otherEmail = `e2e-other-${randomUUID()}@example.invalid`;

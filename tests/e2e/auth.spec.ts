@@ -59,6 +59,7 @@ test("mobile register, session persistence, member 403 on admin, logout/replay, 
   // Members receive HTTP 403, not a soft redirect.
   await expect(page.getByRole("heading", { name: "Akses ditolak" })).toBeVisible();
   await page.goto("/dashboard");
+  await page.getByRole("button", { name: "Menu", exact: true }).click();
   await page.getByRole("button", { name: "Keluar", exact: true }).click();
   await expect(page).toHaveURL(/\/login$/);
   expect((await context.cookies()).some((item) => item.name === "eps_session")).toBe(false);

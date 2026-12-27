@@ -1,7 +1,7 @@
 # Progress
-Last updated: 2026-12-27 18:00 UTC
+Last updated: 2026-12-27 18:20 UTC
 Current phase: 14 — Compact member screens
-Next step: Implement the one-row header and menu sheet (section 10E.A).
+Next step: Rebuild the landing hero, preview, and sections (section 10E.B).
 
 ## Phases
 - [x] 1 Setup
