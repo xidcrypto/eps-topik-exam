@@ -18,6 +18,7 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:seed": "tsx --env-file=.env scripts/seed.ts",
+    "db:seed-bank": "tsx --env-file=.env scripts/seed-practice-bank.ts",
     "db:check": "tsx --env-file=.env scripts/check-db.ts",
     "admin:create": "tsx --env-file=.env scripts/create-admin.ts",
     "registration:open": "tsx --env-file=.env scripts/set-registration.ts --open",

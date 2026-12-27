@@ -88,8 +88,8 @@ export const examSettingsSchema = z.object({
       service: z.number().min(0).max(1000).optional(),
     })
     .default({ default: 80 }),
-  shuffleQuestions: z.boolean().default(false),
-  shuffleOptions: z.boolean().default(false),
+  shuffleQuestions: z.boolean().default(true),
+  shuffleOptions: z.boolean().default(true),
   maxAudioPlays: z.number().int().min(1).max(20).default(3),
   maxAttemptsPerPackage: z.number().int().min(0).max(100).default(0),
   explanationMode: z.enum(["practice_locked", "after_submit", "never"]).default("practice_locked"),

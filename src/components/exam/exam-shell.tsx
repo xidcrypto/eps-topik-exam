@@ -362,7 +362,7 @@ export function ExamShell({ initial }: { initial: StudentAttemptView }) {
 
   const navigatorGrid = (
     <div className="grid grid-cols-5 gap-2">
-      {sectionQuestions.map((question, index) => {
+      {sectionQuestions.map((question) => {
         const answer = answers[question.id];
         const active = question.id === current.id;
         const answered = Boolean(answer?.optionId);
@@ -380,9 +380,9 @@ export function ExamShell({ initial }: { initial: StudentAttemptView }) {
             )}
             onClick={() => selectQuestion(question.id)}
             aria-current={active ? "true" : undefined}
-            aria-label={`Soal ${index + 1}${answered ? ", sudah dijawab" : ", kosong"}${unsure ? ", ragu" : ""}`}
+            aria-label={`Soal ${question.position}${answered ? ", sudah dijawab" : ", kosong"}${unsure ? ", ragu" : ""}`}
           >
-            {index + 1}
+            {question.position}
             {unsure ? <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-warning" aria-hidden /> : null}
           </button>
         );
@@ -397,7 +397,7 @@ export function ExamShell({ initial }: { initial: StudentAttemptView }) {
       <header className="shrink-0 border-b border-border bg-card" style={{ paddingTop: "env(safe-area-inset-top)" }}>
         <div className="flex h-12 max-h-16 items-center gap-2 px-3">
           <p className="shrink-0 text-sm font-bold tabular-nums" aria-live="polite">
-            {currentIndex + 1}/{sectionQuestions.length}
+            {current ? current.position : 0}/{questions.length}
           </p>
           <p className="flex min-w-0 flex-1 items-center gap-1 text-xs font-medium text-muted-foreground" role="status" aria-live="polite">
             {saveState === "saving" ? (

@@ -2,6 +2,7 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import { and, asc, count, desc, eq, inArray, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import { lockEnabled, packageConfigFromExamSettings, type PackageConfig } from "@/lib/package-config";
+import { arrangeAttemptSnapshot } from "@/lib/shuffle-snapshot";
 import { shouldAutoSubmitFromViolations, type ViolationType } from "@/lib/exam-lock";
 import type { AttemptHistoryItem, StudentAttemptView } from "@/lib/exam-types";
 import {
@@ -423,6 +424,10 @@ export async function startAttempt(input: {
   const firstSection = config.sectionOrder[0];
   if (!firstSection) return { ok: false, message: "Konfigurasi paket tidak valid." };
 
+  const arranged = arrangeAttemptSnapshot(snapshot, {
+    shuffleQuestions: config.shuffleQuestions === true,
+    shuffleOptions: config.shuffleOptions === true,
+  });
   const id = randomUUID();
   const locked = lockEnabled(config);
   // With lock: defer section timer until rules are confirmed. Without lock: start immediately.
@@ -440,7 +445,7 @@ export async function startAttempt(input: {
     mode,
     status: "in_progress",
     config,
-    snapshot,
+    snapshot: arranged,
     // Practice: free navigation across sections; simulation: timed first section.
     currentSection: mode === "simulation" ? firstSection : null,
     sectionStartedAt: startTimerNow ? now : null,
@@ -524,6 +529,10 @@ export async function startCategoryPractice(input: {
     ...packageConfigFromExamSettings(examSettings, "practice"),
     sectionOrder: [category.section],
   };
+  const arranged = arrangeAttemptSnapshot(snapshot, {
+    shuffleQuestions: config.shuffleQuestions === true,
+    shuffleOptions: config.shuffleOptions === true,
+  });
   const now = new Date();
   const id = randomUUID();
   await db.insert(attempts).values({
@@ -535,7 +544,7 @@ export async function startCategoryPractice(input: {
     mode: "practice",
     status: "in_progress",
     config,
-    snapshot,
+    snapshot: arranged,
     currentSection: null,
     sectionStartedAt: null,
     sectionDeadlines: {},
@@ -589,14 +598,15 @@ export async function getAttemptForStudent(
   const finished = synced.status !== "in_progress";
   const lockedIds = new Set(answerRows.filter((row) => row.locked).map((row) => row.questionId));
 
+  const orderedSnapshot = [...synced.snapshot].sort((a, b) => a.position - b.position);
   let questionsPayload: StudentAttemptView["questions"];
   if (finished) {
-    questionsPayload = toRevealedQuestions(synced.snapshot);
+    questionsPayload = toRevealedQuestions(orderedSnapshot);
   } else if (synced.mode === "practice") {
     // Practice: reveal keys only for locked (answered) questions.
-    questionsPayload = toRevealedQuestions(synced.snapshot, lockedIds);
+    questionsPayload = toRevealedQuestions(orderedSnapshot, lockedIds);
   } else {
-    questionsPayload = toClientQuestions(synced.snapshot);
+    questionsPayload = toClientQuestions(orderedSnapshot);
   }
 
   // Integrity: unlocked mid-attempt questions must never include keys/explanations.

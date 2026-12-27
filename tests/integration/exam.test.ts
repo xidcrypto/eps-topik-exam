@@ -102,6 +102,8 @@ beforeAll(async () => {
       sectionDurationsMinutes: { reading: 25, listening: 25 },
       pointsPerQuestion: 2.5,
       passingScore: 2.5,
+      shuffleQuestions: false,
+      shuffleOptions: false,
     },
     status: "published",
     createdAt: now,

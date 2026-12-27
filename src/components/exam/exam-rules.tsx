@@ -56,6 +56,15 @@ export function ExamRulesScreen({ attempt }: { attempt: StudentAttemptView }) {
           <li className="rounded-xl border border-border bg-background/80 p-3">
             Satu perangkat per sesi. Melanjutkan di perangkat lain ditolak.
           </li>
+          {attempt.config.shuffleQuestions ? (
+            <li className="rounded-xl border border-border bg-background/80 p-3">
+              <strong className="text-foreground">Soal diacak saat mulai.</strong>{" "}
+              {attempt.questions.some((question) => question.section === "reading")
+              && attempt.questions.some((question) => question.section === "listening")
+                ? "Nomor 1–20 tetap membaca, 21–40 tetap mendengar."
+                : "Urutan diacak di dalam bagian yang sama."}
+            </li>
+          ) : null}
         </ul>
 
         {needsAudioTest ? (

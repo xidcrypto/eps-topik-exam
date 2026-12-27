@@ -1,5 +1,5 @@
 # Progress
-Last updated: 2026-12-27 18:37 UTC
+Last updated: 2026-12-27 19:05 UTC
 Current phase: 11 — Quality
 Next step: Visual pass of the live app at 375 and 1440, light and dark. Check overflow and contrast, then fix what the screenshots show. Do not commit or push PROMPT.md.
 
@@ -89,13 +89,15 @@ Next step: Visual pass of the live app at 375 and 1440, light and dark. Check ov
 - Media and categories stay under Konten so those tools are not hidden. The public site header and footer are hidden on `/admin`.
 - Admin and exam routes do not use a view transition. A stuck `::view-transition` snapshot covers the real page. Reduced motion uses `animation: none` instead of `0s`, which never finishes the snapshot.
 - Phase 14 keeps exam lock, the server timer, and settings. The public header is logo + short name + menu only, so it cannot wrap beside the member bottom nav. Early submit stays in the exam menu; the bottom bar shows Kumpulkan only on the last question.
+- Question order is frozen when the member starts an attempt, not when the package is saved. Reading stays in positions 1–N and listening follows, so a full exam is 1–20 reading and 21–40 listening. Options shuffle in the same step. Resume does not shuffle again. Official HRD Korea open-test files were not copied; the six practice packages are original.
 - The mobile freeze was a view-transition snapshot, not MySQL or `next dev`. The page boundary no longer snapshots the whole route (`default="none"`, no pathname key). Header and bottom nav are not named view-transition participants. The before-paint guard skips admin, exam, reduced motion, and any snapshot still up after 180ms. `duration: 0s` is not used. The progress bar stays until `[data-route-skeleton]` is gone and offers a full-navigation retry after 8 seconds. The database pool is cached on `globalThis` in production so a duplicated server bundle cannot open a second pool. `scroll-behavior` is `auto`. Route skeletons are `min-h-dvh` so a streamed fallback does not pin the footer in the first viewport.
 
 ## Known issues
 - Fullscreen API unsupported on some mobile browsers — full-viewport fixed layout is the fallback.
 - Losing the device cookie mid-attempt requires admin reset (or finishing is blocked).
 - Test DB needed migration 0008 applied separately from app DB.
-- Phase 11.2 visual review is not finished. Integration and e2e were not re-run after the freeze fix.
+- Phase 11.2 visual review is not finished. Integration and e2e were not re-run after the freeze fix or the practice bank.
+- Practice-bank audio is generated with edge-tts on this machine (`pnpm db:seed-bank`). A fresh install needs that tool, or listening files will be missing. Re-running the seed skips packages that already exist.
 
 ## Freeze diagnosis (2026-12-27)
 
@@ -114,6 +116,7 @@ Cause 4 — the production pool was not stored on `globalThis`. `Max_used_connec
 Homepage initial assets after the fix: 15 files, 931521 bytes uncompressed. The `motion` chunk is not in that document (the FAQ accordion no longer imports it). Prefetch of `/login` can still download it.
 
 ## Last check results (lint / typecheck / test / build)
+- Practice bank (2026-12-27 19:06 UTC): lint OK · typecheck OK · unit 80/80 · build OK (Next.js 16.5.3). Six published packages, 240 original questions (120 reading, 120 listening with audio). Images: 24 icons, 18 signs, 6 tables. Shuffle settings turned on. Live standalone restarted; health 200. Integration and e2e not re-run.
 - Freeze fix (2026-12-27 18:38 UTC): lint OK · typecheck OK · unit 74/74 · build OK (Next.js 16.5.3). Integration and e2e not re-run. Live standalone restarted; health ok. Lighthouse mobile after the skeleton height fix: performance 96, accessibility 96.
 - Phase 14.6 (2026-12-27 18:05 UTC): lint OK · typecheck OK · unit 71/71 · build OK (Next.js 16.5.3). E2E re-run of the two logout failures: 2/2 passed after portaling overlays above the bottom nav. Screenshots at 375/430/1440: no horizontal overflow. `eps-topik` and `exam-mysql-1` restarted; `/api/health` returned `{"status":"ok","database":"ok"}`.
 - Phase 13.10 (2026-12-27 16:37 UTC): lint OK · typecheck OK · unit 71/71 · build OK (Next.js 16.5.3). Integration and e2e not re-run; phases 11.2 and 11.3 stay open.
