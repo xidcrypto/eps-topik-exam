@@ -158,16 +158,15 @@ export function SettingsForm({ initial }: { initial: AppSettings }) {
                 onChange={(e) => setGroup("appearance", { primaryColor: e.target.value })}
               />
             </Field>
-            <Field label="Tema bawaan">
+            <Field label="Tema bawaan" hint="Untuk pengunjung yang belum memilih. Tema gelap di header hanya berlaku di browser itu.">
               <Select
                 value={draft.appearance.defaultTheme}
                 onChange={(e) =>
                   setGroup("appearance", {
-                    defaultTheme: e.target.value as "system" | "light" | "dark",
+                    defaultTheme: e.target.value === "dark" ? "dark" : "light",
                   })
                 }
               >
-                <option value="system">Sistem</option>
                 <option value="light">Terang</option>
                 <option value="dark">Gelap</option>
               </Select>

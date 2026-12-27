@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { logoutAction } from "@/server/actions/auth";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { buttonClassName } from "@/components/ui/button";
 import type { SessionUser } from "@/server/auth/service";
 
@@ -20,13 +21,14 @@ export function SiteHeader({
             // eslint-disable-next-line @next/next/no-img-element
             <img src={`/api/media/${logoMediaId}`} alt="" className="h-9 w-9 rounded-xl object-cover shadow-[var(--shadow-xs)]" />
           ) : (
-            <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-sm font-bold text-primary-foreground shadow-[var(--shadow-xs)]">
+            <span className="accent-gradient inline-flex h-9 w-9 items-center justify-center rounded-xl text-sm font-bold text-primary-foreground shadow-[var(--shadow-xs)]">
               EK
             </span>
           )}
           <span className="max-w-[12rem] truncate text-base sm:max-w-none sm:text-lg">{siteName}</span>
         </Link>
         <nav aria-label="Navigasi utama" className="flex flex-wrap items-center gap-1.5 text-sm sm:gap-2">
+          <ThemeToggle />
           {!user ? (
             <>
               <Link className={buttonClassName({ variant: "ghost", size: "sm", className: "hidden sm:inline-flex" })} href="/#fitur">

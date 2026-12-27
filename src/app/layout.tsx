@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Suspense } from "react";
+import Script from "next/script";
 import { Noto_Sans_KR, Plus_Jakarta_Sans } from "next/font/google";
 import { AppChrome } from "@/components/app-chrome";
 import { SiteFooter } from "@/components/site-footer";
@@ -8,6 +9,7 @@ import { MaintenanceGate } from "@/components/maintenance-gate";
 import { PageViewTracker } from "@/components/page-view-tracker";
 import { ToastProvider } from "@/components/ui/toast";
 import { contrastingForeground } from "@/lib/color";
+import { themeColors, themeInitScript } from "@/lib/theme";
 import { buildRootMetadata, websiteJsonLd } from "@/lib/seo";
 import { getCurrentUser } from "@/server/auth/session";
 import { getAppSettings } from "@/server/services/settings";
@@ -39,10 +41,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f4f7fb" },
-    { media: "(prefers-color-scheme: dark)", color: "#0a0f1a" },
-  ],
+  themeColor: themeColors.light,
 };
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
@@ -55,7 +54,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
       lang="id"
       data-scroll-behavior="smooth"
       className={`${plusJakarta.variable} ${notoSans.variable}`}
-      data-theme={settings.appearance.defaultTheme === "system" ? undefined : settings.appearance.defaultTheme}
+      data-theme={settings.appearance.defaultTheme}
       style={
         {
           ["--primary" as string]: primary,
@@ -65,6 +64,9 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
       }
     >
       <body className="flex min-h-dvh flex-col font-sans antialiased">
+        <Script id="theme-init" strategy="beforeInteractive">
+          {themeInitScript(settings.appearance.defaultTheme)}
+        </Script>
         <ToastProvider>
           <script
             type="application/ld+json"

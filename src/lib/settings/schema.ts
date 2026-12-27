@@ -45,7 +45,12 @@ export const generalSettingsSchema = z.object({
 
 export const appearanceSettingsSchema = z.object({
   primaryColor: hexColor.default("#0f766e"),
-  defaultTheme: z.enum(["system", "light", "dark"]).default("system"),
+  // "system" is accepted from older rows and coerced to light. Visitors do not follow the OS theme.
+  defaultTheme: z
+    .enum(["system", "light", "dark"])
+    .catch("light")
+    .transform((value): "light" | "dark" => (value === "dark" ? "dark" : "light"))
+    .default("light"),
   landingEyebrow: plainText(80).default("Persiapan bahasa Korea"),
   landingTitle: plainText(200).default("Langkah awal menuju kesiapan EPS-TOPIK."),
   landingSubtitle: plainText(500).default(

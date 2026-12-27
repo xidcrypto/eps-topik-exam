@@ -18,6 +18,7 @@ describe("settings schema", () => {
     expect(parsed.exam.violationLimit).toBe(3);
     expect(parsed.maintenance.enabled).toBe(false);
     expect(parsed.visitors.retentionDays).toBe(90);
+    expect(parsed.appearance.defaultTheme).toBe("light");
   });
 
   it("rejects script tags and invalid colors", () => {
@@ -52,5 +53,8 @@ describe("settings schema", () => {
   it("keeps SETTINGS_DEFAULTS stable for clients", () => {
     expect(SETTINGS_DEFAULTS.seo.indexingEnabled).toBe(true);
     expect(SETTINGS_DEFAULTS.accounts.sessionLifetimeDays).toBe(7);
+    expect(SETTINGS_DEFAULTS.appearance.defaultTheme).toBe("light");
+    expect(parseSettingsGroup("appearance", { defaultTheme: "system" }).defaultTheme).toBe("light");
+    expect(parseSettingsGroup("appearance", { defaultTheme: "dark" }).defaultTheme).toBe("dark");
   });
 });
