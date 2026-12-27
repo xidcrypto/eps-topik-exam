@@ -374,8 +374,37 @@ export function SettingsForm({ initial }: { initial: AppSettings }) {
                 <option value="never">Tidak pernah</option>
               </Select>
             </Field>
+            <Field label="Kunci ujian (simulasi)">
+              <Select
+                value={draft.exam.lockSimulation ? "1" : "0"}
+                onChange={(e) => setGroup("exam", { lockSimulation: e.target.value === "1" })}
+              >
+                <option value="1">Aktif</option>
+                <option value="0">Nonaktif</option>
+              </Select>
+            </Field>
+            <Field label="Kunci ujian (latihan)">
+              <Select
+                value={draft.exam.lockPractice ? "1" : "0"}
+                onChange={(e) => setGroup("exam", { lockPractice: e.target.value === "1" })}
+              >
+                <option value="1">Aktif</option>
+                <option value="0">Nonaktif</option>
+              </Select>
+            </Field>
+            <Field label="Batas pelanggaran simulasi (0 = hanya catat)">
+              <Input
+                type="number"
+                min={0}
+                max={50}
+                value={draft.exam.violationLimit}
+                onChange={(e) => setGroup("exam", { violationLimit: Number(e.target.value) })}
+              />
+            </Field>
             <p className="md:col-span-2 text-sm text-muted-foreground">
-              Perubahan ujian tidak mengubah percobaan yang sudah dimulai (config dibekukan saat mulai).
+              Perubahan ujian tidak mengubah percobaan yang sudah dimulai (config dibekukan saat mulai). Kunci ujian
+              memblokir navigasi keluar, mencatat pindah tab/fullscreen, dan (simulasi) dapat auto-kirim setelah batas
+              pelanggaran.
             </p>
           </div>
         ) : null}

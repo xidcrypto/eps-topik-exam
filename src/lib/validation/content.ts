@@ -24,6 +24,8 @@ export const packageConfigSchema = z.object({
   shuffleQuestions: z.boolean().optional(),
   shuffleOptions: z.boolean().optional(),
   explainWhen: z.enum(["practice_locked", "after_submit", "never"]).optional(),
+  lockEnabled: z.boolean().optional(),
+  violationLimit: z.number().int().min(0).max(50).optional(),
 }).default(DEFAULT_PACKAGE_CONFIG);
 
 export const packageSchema = z.object({

@@ -203,6 +203,13 @@ export type AttemptSnapshotQuestion = {
 /** ISO timestamps keyed by section; server owns deadlines, browser timer is display only. */
 export type AttemptSectionDeadlines = Partial<Record<"reading" | "listening", string>>;
 
+/** Server-side exam lock violation log (tab switch, leave fullscreen, etc.). */
+export type AttemptViolation = {
+  type: "tab_hidden" | "leave_fullscreen" | "nav_block" | "device_mismatch" | "admin_force_end" | "other";
+  at: string;
+  detail?: string;
+};
+
 export const attempts = mysqlTable("attempts", {
   id: varchar("id", { length: 36 }).primaryKey(),
   userId: varchar("user_id", { length: 36 }).notNull().references(() => users.id, { onDelete: "cascade" }),
@@ -219,6 +226,10 @@ export const attempts = mysqlTable("attempts", {
   sectionStartedAt: datetime("section_started_at", { mode: "date", fsp: 3 }),
   sectionDeadlines: json("section_deadlines").$type<AttemptSectionDeadlines>().notNull(),
   scores: json("scores").$type<AttemptScores>(),
+  /** SHA-256 of device binding token (httpOnly cookie); null until first bind. */
+  deviceTokenHash: varchar("device_token_hash", { length: 64 }),
+  violationCount: int("violation_count", { unsigned: true }).notNull().default(0),
+  violations: json("violations").$type<AttemptViolation[]>().notNull().default([]),
   startedAt: datetime("started_at", { mode: "date", fsp: 3 }).notNull(),
   submittedAt: datetime("submitted_at", { mode: "date", fsp: 3 }),
   createdAt: datetime("created_at", { mode: "date", fsp: 3 }).notNull(),

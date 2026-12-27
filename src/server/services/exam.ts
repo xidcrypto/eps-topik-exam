@@ -339,6 +339,10 @@ export async function startAttempt(input: {
     shuffleQuestions: pack.config.shuffleQuestions ?? examSettings.shuffleQuestions,
     shuffleOptions: pack.config.shuffleOptions ?? examSettings.shuffleOptions,
     explainWhen: pack.config.explainWhen ?? examSettings.explanationMode,
+    lockEnabled:
+      pack.config.lockEnabled ??
+      (mode === "practice" ? examSettings.lockPractice : examSettings.lockSimulation),
+    violationLimit: pack.config.violationLimit ?? examSettings.violationLimit,
   };
   const invalid = validateSnapshotForConfig(snapshot, config);
   if (invalid) return { ok: false, message: invalid };
@@ -385,6 +389,9 @@ export async function startAttempt(input: {
     sectionStartedAt: mode === "simulation" ? now : null,
     sectionDeadlines,
     scores: null,
+    deviceTokenHash: null,
+    violationCount: 0,
+    violations: [],
     startedAt: now,
     submittedAt: null,
     createdAt: now,
@@ -447,7 +454,7 @@ export async function startCategoryPractice(input: {
 
   const examSettings = await getSettingsGroup("exam");
   const config: PackageConfig = {
-    ...packageConfigFromExamSettings(examSettings),
+    ...packageConfigFromExamSettings(examSettings, "practice"),
     sectionOrder: [category.section],
   };
   const now = new Date();
@@ -466,6 +473,9 @@ export async function startCategoryPractice(input: {
     sectionStartedAt: null,
     sectionDeadlines: {},
     scores: null,
+    deviceTokenHash: null,
+    violationCount: 0,
+    violations: [],
     startedAt: now,
     submittedAt: null,
     createdAt: now,

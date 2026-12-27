@@ -13,6 +13,9 @@ describe("settings schema", () => {
     expect(parsed.general.siteName).toBeTruthy();
     expect(parsed.accounts.registrationOpen).toBe(false);
     expect(parsed.exam.maxAudioPlays).toBe(3);
+    expect(parsed.exam.lockSimulation).toBe(true);
+    expect(parsed.exam.lockPractice).toBe(true);
+    expect(parsed.exam.violationLimit).toBe(3);
     expect(parsed.maintenance.enabled).toBe(false);
     expect(parsed.visitors.retentionDays).toBe(90);
   });
@@ -31,10 +34,19 @@ describe("settings schema", () => {
       maxAudioPlays: 5,
       passingScoreDefault: 70,
     });
-    const config = packageConfigFromExamSettings(exam);
+    const config = packageConfigFromExamSettings(exam, "simulation");
     expect(config.sectionDurationsMinutes.reading).toBe(30);
     expect(config.maxAudioPlays).toBe(5);
     expect(config.passingScore).toBe(70);
+    expect(config.lockEnabled).toBe(true);
+    expect(config.violationLimit).toBe(3);
+
+    const practice = packageConfigFromExamSettings(
+      parseSettingsGroup("exam", { lockPractice: false, violationLimit: 0 }),
+      "practice",
+    );
+    expect(practice.lockEnabled).toBe(false);
+    expect(practice.violationLimit).toBe(0);
   });
 
   it("keeps SETTINGS_DEFAULTS stable for clients", () => {

@@ -14,12 +14,22 @@ export type PackageConfig = {
   shuffleOptions?: boolean;
   /** Stored as explainWhen on the wire to avoid the substring "explanation" in mid-attempt JSON. */
   explainWhen?: ExplanationMode;
+  /** Exam lock on/off for this attempt (frozen from lockSimulation / lockPractice). */
+  lockEnabled?: boolean;
+  /**
+   * Max tab/leave-fullscreen violations before auto-submit (simulation only).
+   * 0 = log only. Practice always warns without auto-submit.
+   */
+  violationLimit?: number;
 };
 
 /** Static fallback (client forms / tests). Server code should prefer `packageConfigFromExamSettings`. */
 export const DEFAULT_PACKAGE_CONFIG: PackageConfig = packageConfigFromExamSettings(SETTINGS_DEFAULTS.exam);
 
-export function packageConfigFromExamSettings(exam: ExamSettings): PackageConfig {
+export function packageConfigFromExamSettings(
+  exam: ExamSettings,
+  mode: "simulation" | "practice" = "simulation",
+): PackageConfig {
   return {
     sectionOrder: [...exam.sectionOrder],
     sectionDurationsMinutes: {
@@ -33,7 +43,17 @@ export function packageConfigFromExamSettings(exam: ExamSettings): PackageConfig
     shuffleQuestions: exam.shuffleQuestions,
     shuffleOptions: exam.shuffleOptions,
     explainWhen: exam.explanationMode,
+    lockEnabled: mode === "practice" ? exam.lockPractice : exam.lockSimulation,
+    violationLimit: exam.violationLimit,
   };
+}
+
+export function lockEnabled(config: PackageConfig) {
+  return config.lockEnabled ?? true;
+}
+
+export function violationLimit(config: PackageConfig) {
+  return config.violationLimit ?? 3;
 }
 
 export function audioPlayLimit(config: PackageConfig) {

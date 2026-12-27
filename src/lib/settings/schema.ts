@@ -88,6 +88,15 @@ export const examSettingsSchema = z.object({
   maxAudioPlays: z.number().int().min(1).max(20).default(3),
   maxAttemptsPerPackage: z.number().int().min(0).max(100).default(0),
   explanationMode: z.enum(["practice_locked", "after_submit", "never"]).default("practice_locked"),
+  /** Hard lockdown while a simulation attempt is active. */
+  lockSimulation: z.boolean().default(true),
+  /** Hard lockdown while a practice attempt is active (warn-only on violations). */
+  lockPractice: z.boolean().default(true),
+  /**
+   * Max tab/fullscreen violations before simulation auto-submit.
+   * 0 = log only, never auto-submit from violations.
+   */
+  violationLimit: z.number().int().min(0).max(50).default(3),
 });
 
 export const accountsSettingsSchema = z.object({
