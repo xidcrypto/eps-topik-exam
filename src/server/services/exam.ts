@@ -328,6 +328,38 @@ export async function listActiveAttemptsForUser(userId: string) {
     .orderBy(desc(attempts.startedAt));
 }
 
+export type HomeProgress = {
+  href: string;
+  title: string;
+  detail: string;
+};
+
+/** Latest in-progress attempt, otherwise the newest finished score. No invented numbers. */
+export async function getHomeProgress(userId: string): Promise<HomeProgress | null> {
+  const active = await listActiveAttemptsForUser(userId);
+  const current = active[0];
+  if (current) {
+    const mode = current.mode === "simulation" ? "Simulasi" : "Latihan";
+    const section =
+      current.currentSection === "listening" ? "mendengar" : current.currentSection === "reading" ? "membaca" : null;
+    return {
+      href: `/exam/${current.id}`,
+      title: current.packageTitle,
+      detail: section ? `${mode} belum selesai · bagian ${section}` : `${mode} belum selesai`,
+    };
+  }
+
+  const history = await listAttemptHistory(userId, { pageSize: 1 });
+  const last = history.rows[0];
+  if (!last?.scores || last.scores.maxTotal <= 0) return null;
+  const percent = Math.round((last.scores.total / last.scores.maxTotal) * 100);
+  return {
+    href: `/results/${last.id}`,
+    title: last.packageTitle,
+    detail: `Skor terakhir ${percent}%`,
+  };
+}
+
 export async function startAttempt(input: {
   userId: string;
   packageId: string;

@@ -2,24 +2,20 @@ import Link from "next/link";
 import {
   ArrowRight,
   BookOpen,
-  CheckCircle2,
   Clock3,
   Headphones,
   LayoutDashboard,
   MonitorSmartphone,
   ShieldCheck,
-  Sparkles,
   Target,
 } from "lucide-react";
 import { AccordionList } from "@/components/motion/accordion";
-import { DecorBlobs } from "@/components/motion/decor-blobs";
-import { HoverLift, Reveal } from "@/components/motion/reveal";
 import { buttonClassName } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { pageMetadata } from "@/lib/seo";
 import { getCurrentUser, homePathForRole } from "@/server/auth/session";
 import { listActiveAnnouncements } from "@/server/services/announcements";
-import { listPackages } from "@/server/services/content";
+import { getAdminContentStats, listPackages } from "@/server/services/content";
+import { getHomeProgress } from "@/server/services/exam";
 import { getAppSettings } from "@/server/services/settings";
 
 export const metadata = pageMetadata({
@@ -32,398 +28,324 @@ const features = [
   {
     icon: MonitorSmartphone,
     title: "Simulasi CBT",
-    body: "Timer server-side, navigator soal, penanda ragu, dan autosave agar latihan terasa seperti ujian sungguhan.",
+    body: "Timer di server, navigator soal, dan simpanan otomatis.",
   },
   {
     icon: BookOpen,
     title: "Membaca & mendengar",
-    body: "Latihan terarah per kategori dengan penjelasan setelah menjawab di mode praktik.",
+    body: "Latihan per kategori. Pembahasan muncul setelah jawaban dikunci.",
   },
   {
     icon: Target,
     title: "Analisis kelemahan",
-    body: "Lihat kategori terlemah dan tren skor agar Anda tahu apa yang perlu dilatih berikutnya.",
+    body: "Skor per bagian dan kategori terlemah dari sesi Anda sendiri.",
   },
   {
     icon: ShieldCheck,
-    title: "Aman & adil",
-    body: "Kunci jawaban di server, tidak bocor ke browser sebelum selesai, dan hasil dihitung di pusat.",
+    title: "Kunci di server",
+    body: "Jawaban benar tidak dikirim ke browser sebelum sesi selesai.",
   },
   {
     icon: Headphones,
     title: "Audio terkendali",
-    body: "Pemutar audio dengan batas putar di server — cocok untuk latihan bagian mendengar.",
+    body: "Pemutar mendengar dengan sisa putar yang dihitung di server.",
   },
   {
     icon: LayoutDashboard,
-    title: "Siap mobile",
-    body: "Dirancang dari layar 375px, target sentuh nyaman, mode gelap, dan akses keyboard.",
+    title: "Nyaman di ponsel",
+    body: "Dirancang dari layar 375 px, target sentuh 44 px.",
   },
 ];
 
 const steps = [
-  {
-    step: "01",
-    title: "Buat akun",
-    body: "Daftar dengan email jika pendaftaran dibuka, atau masuk jika sudah punya akun.",
-  },
-  {
-    step: "02",
-    title: "Pilih paket",
-    body: "Mulai simulasi berwaktu atau latihan per kategori sesuai kebutuhan Anda.",
-  },
-  {
-    step: "03",
-    title: "Kerjakan seperti CBT",
-    body: "Jawab, tandai ragu, navigasi soal, dan kirim saat siap. Timer dikontrol server.",
-  },
-  {
-    step: "04",
-    title: "Tinjau hasil",
-    body: "Lihat skor per bagian, pembahasan, dan kategori yang perlu ditingkatkan.",
-  },
+  { step: "01", title: "Buat akun", body: "Daftar jika pendaftaran dibuka, atau masuk dengan akun yang ada." },
+  { step: "02", title: "Kerjakan paket", body: "Pilih simulasi berwaktu atau latihan per kategori." },
+  { step: "03", title: "Tinjau hasil", body: "Lihat skor, soal yang salah, dan kategori yang perlu diulang." },
 ];
+
+const previewOptions = ["마십니다", "읽습니다", "탑니다", "신습니다"];
 
 function parseFaq(body: string): Array<{ q: string; a: string }> {
   const blocks = body
     .split(/\n(?=Q:)/)
-    .map((b) => b.trim())
+    .map((block) => block.trim())
     .filter(Boolean);
   const items: Array<{ q: string; a: string }> = [];
   for (const block of blocks) {
     const qMatch = block.match(/^Q:\s*(.+?)(?:\n|$)/);
     const aMatch = block.match(/\nA:\s*([\s\S]+)$/);
-    if (qMatch && aMatch) {
-      items.push({ q: qMatch[1]!.trim(), a: aMatch[1]!.trim() });
-    }
+    if (qMatch && aMatch) items.push({ q: qMatch[1]!.trim(), a: aMatch[1]!.trim() });
   }
   return items;
 }
 
+function ExamPreview() {
+  return (
+    <div className="rounded-2xl border border-border bg-card p-3 shadow-[var(--shadow-sm)]" aria-hidden>
+      <div className="flex h-10 items-center justify-between gap-2 border-b border-border px-1 text-xs font-semibold">
+        <span className="tabular-nums">3/20</span>
+        <span className="font-mono tabular-nums text-primary">18:42</span>
+      </div>
+      <div className="mt-3 rounded-xl bg-primary-soft px-3 py-2 text-sm leading-snug text-foreground" lang="ko">
+        저는 아침에 커피를 ( &nbsp; ).
+      </div>
+      <p className="mt-3 text-[15px] font-medium leading-snug" lang="ko">
+        빈칸에 알맞은 것을 고르십시오.
+      </p>
+      <ul className="mt-3 space-y-2">
+        {previewOptions.map((text, index) => (
+          <li
+            key={text}
+            className={
+              index === 0
+                ? "flex min-h-14 items-center gap-2 rounded-xl border-2 border-primary bg-primary-soft px-3 text-sm font-medium"
+                : "flex min-h-14 items-center gap-2 rounded-xl border border-border bg-background px-3 text-sm"
+            }
+            lang="ko"
+          >
+            <span className="w-5 shrink-0 text-center">{["①", "②", "③", "④"][index]}</span>
+            {text}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 export default async function HomePage() {
-  const [user, settings, activeAnnouncements, packages] = await Promise.all([
-    getCurrentUser(),
+  const user = await getCurrentUser();
+  const [settings, activeAnnouncements, packages, stats, progress] = await Promise.all([
     getAppSettings(),
     listActiveAnnouncements(),
     listPackages({ status: "published" }),
+    getAdminContentStats(),
+    user ? getHomeProgress(user.id) : Promise.resolve(null),
   ]);
   const { appearance, exam, content, general } = settings;
   const faqItems = parseFaq(content.faqBody).slice(0, 6);
-  const ctaHref = user ? homePathForRole(user.role) : "/register";
-  const ctaLabel = user ? "Buka dasbor" : "Mulai latihan gratis";
+  const guest = !user;
+  const ctaHref = guest ? "/register" : (progress?.href ?? homePathForRole(user.role));
+  const ctaLabel = guest ? "Mulai latihan gratis" : "Lanjutkan belajar";
+  const secondaryHref = guest ? "/login" : "/practice";
+  const secondaryLabel = guest ? "Sudah punya akun? Masuk" : "Mode latihan";
 
   return (
-    <div className="bg-mesh">
-      {/* Hero */}
+    <div className="bg-background">
       <section className="relative overflow-hidden">
-        <DecorBlobs />
-        <div className="bg-grid pointer-events-none absolute inset-0 opacity-60" aria-hidden />
-        <div className="relative mx-auto grid w-full max-w-6xl items-center gap-10 px-4 py-14 sm:px-6 sm:py-20 lg:grid-cols-[1.15fr_0.85fr] lg:gap-14">
-          <Reveal className="space-y-6">
-            <p className="inline-flex items-center gap-2 rounded-full border border-border/80 bg-card/80 px-3 py-1.5 text-xs font-semibold uppercase tracking-[0.18em] text-primary shadow-[var(--shadow-xs)]">
-              <Sparkles className="h-3.5 w-3.5" aria-hidden />
+        <div className="pointer-events-none absolute -right-6 top-0 h-28 w-28 rounded-bl-[40px] bg-primary/10" aria-hidden />
+        <div className="relative mx-auto grid w-full max-w-6xl gap-6 px-4 pb-8 pt-4 sm:px-6 sm:pt-8 lg:grid-cols-[1.05fr_0.95fr] lg:items-center lg:gap-10 lg:py-12">
+          <div className="min-w-0 space-y-3">
+            <p className="truncate text-xs font-semibold uppercase tracking-[0.14em] text-primary">
               {appearance.landingEyebrow}
             </p>
-            <h1 className="max-w-3xl text-[length:var(--text-display)] font-bold leading-[var(--leading-tight)] tracking-tight">
+            <h1 className="line-clamp-3 text-[34px] font-bold leading-[1.15] tracking-tight sm:text-[40px]">
               {appearance.landingTitle}
             </h1>
-            <p className="max-w-2xl text-base leading-relaxed text-muted-foreground sm:text-lg whitespace-pre-wrap">
+            <p className="line-clamp-3 max-w-xl text-sm leading-6 text-muted-foreground sm:text-base">
               {appearance.landingSubtitle}
             </p>
-            <div className="flex flex-wrap gap-3">
-              <Link href={ctaHref} className={buttonClassName({ size: "lg" })}>
+            <div className="flex flex-col gap-2 pt-1 sm:max-w-sm">
+              <Link href={ctaHref} className={buttonClassName({ size: "lg", className: "w-full" })}>
                 {ctaLabel}
                 <ArrowRight className="h-4 w-4" aria-hidden />
               </Link>
-              {!user ? (
-                <Link href="/login" className={buttonClassName({ variant: "outline", size: "lg" })}>
-                  Sudah punya akun? Masuk
-                </Link>
-              ) : (
-                <Link href="/practice" className={buttonClassName({ variant: "outline", size: "lg" })}>
-                  Mode latihan
-                </Link>
-              )}
+              <Link href={secondaryHref} className={buttonClassName({ variant: "outline", size: "lg", className: "w-full" })}>
+                {secondaryLabel}
+              </Link>
             </div>
-            <ul className="flex flex-wrap gap-x-5 gap-y-2 text-sm text-muted-foreground">
-              <li className="inline-flex items-center gap-1.5">
-                <CheckCircle2 className="h-4 w-4 text-success" aria-hidden />
-                UI Bahasa Indonesia
-              </li>
-              <li className="inline-flex items-center gap-1.5">
-                <CheckCircle2 className="h-4 w-4 text-success" aria-hidden />
-                Soal Bahasa Korea
-              </li>
-              <li className="inline-flex items-center gap-1.5">
-                <CheckCircle2 className="h-4 w-4 text-success" aria-hidden />
-                Bukan situs resmi HRD Korea
-              </li>
-            </ul>
-          </Reveal>
-
-          {appearance.showExamFormat ? (
-            <Reveal delay={0.08}>
-            <Card className="surface-glass border-primary/15 bg-card/80 shadow-[var(--shadow-lift)] backdrop-blur-xl">
-              <CardHeader>
-                <div className="mb-1 inline-flex h-10 w-10 items-center justify-center rounded-xl bg-primary-soft text-primary">
-                  <Clock3 className="h-5 w-5" aria-hidden />
-                </div>
-                <CardTitle>Format yang dilatih</CardTitle>
-                <CardDescription>
-                  Mengikuti struktur umum EPS-TOPIK. Durasi dan nilai lulus dapat diatur admin per paket.
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-0">
-                <dl className="divide-y divide-border text-sm">
-                  <div className="flex items-center justify-between gap-3 py-3.5 first:pt-0">
-                    <dt className="inline-flex items-center gap-2 font-medium">
-                      <BookOpen className="h-4 w-4 text-primary" aria-hidden />
-                      Membaca (읽기)
-                    </dt>
-                    <dd className="text-right font-semibold tabular-nums">
-                      {exam.defaultReadingQuestions} soal
-                      <span className="block text-xs font-normal text-muted-foreground">
-                        {exam.defaultReadingMinutes} menit
-                      </span>
-                    </dd>
-                  </div>
-                  <div className="flex items-center justify-between gap-3 py-3.5">
-                    <dt className="inline-flex items-center gap-2 font-medium">
-                      <Headphones className="h-4 w-4 text-primary" aria-hidden />
-                      Mendengar (듣기)
-                    </dt>
-                    <dd className="text-right font-semibold tabular-nums">
-                      {exam.defaultListeningQuestions} soal
-                      <span className="block text-xs font-normal text-muted-foreground">
-                        {exam.defaultListeningMinutes} menit
-                      </span>
-                    </dd>
-                  </div>
-                  <div className="flex items-center justify-between gap-3 py-3.5 last:pb-0">
-                    <dt className="font-medium">Bobot nilai</dt>
-                    <dd className="font-semibold tabular-nums">{exam.pointsPerQuestion} poin / soal</dd>
-                  </div>
-                </dl>
-                {appearance.landingBannerMediaId ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={`/api/media/${appearance.landingBannerMediaId}`}
-                    alt=""
-                    className="mt-5 aspect-[16/9] w-full rounded-xl object-cover"
-                  />
-                ) : null}
-              </CardContent>
-            </Card>
-            </Reveal>
-          ) : null}
+            {!guest ? (
+              <p className="text-sm text-muted-foreground">
+                {progress ? (
+                  <>
+                    <span className="font-medium text-foreground">{progress.detail}</span>
+                    {" · "}
+                    {progress.title}
+                  </>
+                ) : (
+                  "Belum ada sesi. Mulai dari paket atau mode latihan."
+                )}
+              </p>
+            ) : null}
+          </div>
+          <ExamPreview />
         </div>
       </section>
 
-      {/* Announcements */}
       {activeAnnouncements.length > 0 || content.announcementsMarkdown ? (
-        <section className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6">
-          <div className="space-y-3">
-            <h2 className="text-sm font-semibold uppercase tracking-[0.16em] text-primary">Pengumuman</h2>
-            {activeAnnouncements.map((item) => (
-              <article key={item.id} className="surface-card space-y-2 border-l-4 border-l-primary p-5 sm:p-6">
-                <h3 className="text-lg font-semibold">{item.title}</h3>
-                <p className="whitespace-pre-wrap text-sm leading-relaxed text-muted-foreground">{item.body}</p>
-              </article>
-            ))}
-            {content.announcementsMarkdown ? (
-              <article className="surface-card p-5 sm:p-6">
-                <p className="whitespace-pre-wrap text-sm leading-relaxed text-muted-foreground">
-                  {content.announcementsMarkdown}
-                </p>
-              </article>
-            ) : null}
-          </div>
+        <section className="mx-auto w-full max-w-6xl space-y-2 px-4 pb-2 sm:px-6">
+          {activeAnnouncements.map((item) => (
+            <article key={item.id} className="rounded-2xl border border-border border-l-4 border-l-primary bg-card p-4">
+              <h2 className="text-base font-semibold">{item.title}</h2>
+              <p className="mt-1 whitespace-pre-wrap text-sm leading-6 text-muted-foreground">{item.body}</p>
+            </article>
+          ))}
+          {content.announcementsMarkdown ? (
+            <article className="rounded-2xl border border-border bg-card p-4">
+              <p className="whitespace-pre-wrap text-sm leading-6 text-muted-foreground">{content.announcementsMarkdown}</p>
+            </article>
+          ) : null}
         </section>
       ) : null}
 
-      {/* Features */}
+      <section aria-label="Fakta dari basis data" className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6">
+        <h2 className="text-xs font-semibold uppercase tracking-[0.14em] text-primary">Yang tersedia</h2>
+        <ul className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {[
+            { label: "Soal terbit", value: String(stats.publishedQuestions) },
+            { label: "Paket terbit", value: String(stats.publishedPackages) },
+            { label: "Membaca", value: `${exam.defaultReadingQuestions} soal` },
+            { label: "Mendengar", value: `${exam.defaultListeningQuestions} soal` },
+          ].map((fact) => (
+            <li key={fact.label} className="rounded-2xl border border-border bg-card p-3">
+              <p className="text-lg font-bold tabular-nums tracking-tight">{fact.value}</p>
+              <p className="mt-1 text-xs text-muted-foreground">{fact.label}</p>
+            </li>
+          ))}
+        </ul>
+      </section>
+
       {appearance.showFeatures ? (
-        <section id="fitur" className="mx-auto w-full max-w-6xl px-4 py-14 sm:px-6 sm:py-20">
-          <div className="mx-auto max-w-2xl text-center">
-            <p className="text-sm font-semibold uppercase tracking-[0.16em] text-primary">Fitur</p>
-            <h2 className="mt-2 text-[length:var(--text-title)] font-bold tracking-tight">
-              Dirancang untuk persiapan yang serius
-            </h2>
-            <p className="mt-3 text-muted-foreground">
-              Bukan sekadar kuis. Alur ujian, keamanan jawaban, dan umpan balik dibuat agar Anda siap menghadapi format CBT.
-            </p>
-          </div>
-          <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {features.map((feature, index) => {
+        <section id="fitur" className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6">
+          <h2 className="text-2xl font-bold tracking-tight">Fitur latihan</h2>
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
+            Alur ujian, kunci jawaban, dan umpan balik dibuat agar latihan mendekati format CBT.
+          </p>
+          <ul className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {features.map((feature) => {
               const Icon = feature.icon;
               return (
-                <HoverLift key={feature.title} className="h-full">
-                  <Reveal delay={index * 0.04} className="h-full">
-                    <article className="surface-card h-full p-5 sm:p-6">
-                      <div className="mb-4 inline-flex h-11 w-11 items-center justify-center rounded-xl bg-primary-soft text-primary">
-                        <Icon className="h-5 w-5" aria-hidden />
-                      </div>
-                      <h3 className="text-lg font-semibold">{feature.title}</h3>
-                      <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{feature.body}</p>
-                    </article>
-                  </Reveal>
-                </HoverLift>
+                <li key={feature.title} className="rounded-2xl border border-border bg-card p-4">
+                  <Icon className="h-5 w-5 text-primary" aria-hidden />
+                  <h3 className="mt-2 text-base font-semibold">{feature.title}</h3>
+                  <p className="mt-1 text-sm leading-6 text-muted-foreground">{feature.body}</p>
+                </li>
               );
             })}
-          </div>
+          </ul>
         </section>
       ) : null}
 
-      {/* How it works */}
-      <section id="cara-kerja" className="border-y border-border/70 bg-card/40">
-        <div className="mx-auto w-full max-w-6xl px-4 py-14 sm:px-6 sm:py-20">
-          <div className="max-w-2xl">
-            <p className="text-sm font-semibold uppercase tracking-[0.16em] text-primary">Cara kerja</p>
-            <h2 className="mt-2 text-[length:var(--text-title)] font-bold tracking-tight">Empat langkah ke hasil</h2>
-            <p className="mt-3 text-muted-foreground">
-              Alur sederhana dari daftar hingga tinjauan skor — tanpa gangguan saat sesi ujian berjalan.
-            </p>
-          </div>
-          <ol className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {steps.map((item, index) => (
-              <li key={item.step} className="h-full">
-                <Reveal delay={index * 0.04} className="h-full">
-                  <div className="relative h-full rounded-[var(--radius)] border border-border bg-background p-5 shadow-[var(--shadow-xs)]">
-                    <span className="text-xs font-bold tracking-widest text-primary">{item.step}</span>
-                    <h3 className="mt-2 text-base font-semibold">{item.title}</h3>
-                    <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{item.body}</p>
-                  </div>
-                </Reveal>
+      <section id="cara-kerja" className="border-y border-border bg-card">
+        <div className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6">
+          <h2 className="text-2xl font-bold tracking-tight">Tiga langkah</h2>
+          <ol className="mt-4 grid gap-2 lg:grid-cols-3">
+            {steps.map((item) => (
+              <li key={item.step} className="rounded-2xl border border-border bg-background p-4">
+                <span className="text-xs font-bold tracking-widest text-primary">{item.step}</span>
+                <h3 className="mt-1 text-base font-semibold">{item.title}</h3>
+                <p className="mt-1 text-sm leading-6 text-muted-foreground">{item.body}</p>
               </li>
             ))}
           </ol>
         </div>
       </section>
 
-      {/* Packages */}
-      <section id="paket" className="mx-auto w-full max-w-6xl px-4 py-14 sm:px-6 sm:py-20">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div className="max-w-2xl">
-            <p className="text-sm font-semibold uppercase tracking-[0.16em] text-primary">Paket ujian</p>
-            <h2 className="mt-2 text-[length:var(--text-title)] font-bold tracking-tight">Siap dikerjakan</h2>
-            <p className="mt-3 text-muted-foreground">
-              Paket terbit yang tersedia untuk simulasi. Masuk untuk memulai atau melanjutkan percobaan.
-            </p>
+      {appearance.showExamFormat ? (
+        <section id="format" className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6">
+          <h2 className="text-2xl font-bold tracking-tight">Format latihan</h2>
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
+            Mengikuti struktur umum EPS-TOPIK. Durasi dan nilai lulus diatur admin, lalu dibekukan saat sesi dimulai.
+          </p>
+          <ul className="mt-4 grid gap-2 sm:grid-cols-2">
+            <li className="rounded-2xl border border-border bg-card p-4">
+              <p className="inline-flex items-center gap-2 text-base font-semibold">
+                <BookOpen className="h-4 w-4 text-primary" aria-hidden />
+                Membaca <span lang="ko">읽기</span>
+              </p>
+              <p className="mt-2 text-sm text-muted-foreground">
+                {exam.defaultReadingQuestions} soal · {exam.defaultReadingMinutes} menit
+              </p>
+            </li>
+            <li className="rounded-2xl border border-border bg-card p-4">
+              <p className="inline-flex items-center gap-2 text-base font-semibold">
+                <Headphones className="h-4 w-4 text-primary" aria-hidden />
+                Mendengar <span lang="ko">듣기</span>
+              </p>
+              <p className="mt-2 text-sm text-muted-foreground">
+                {exam.defaultListeningQuestions} soal · {exam.defaultListeningMinutes} menit
+              </p>
+            </li>
+          </ul>
+          <p className="mt-2 inline-flex items-center gap-2 text-sm text-muted-foreground">
+            <Clock3 className="h-4 w-4" aria-hidden />
+            {exam.pointsPerQuestion} poin per soal
+          </p>
+        </section>
+      ) : null}
+
+      <section id="paket" className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 className="text-2xl font-bold tracking-tight">Paket ujian</h2>
+            <p className="mt-2 text-sm leading-6 text-muted-foreground">Paket yang sudah diterbitkan admin.</p>
           </div>
-          {user ? (
-            <Link href="/dashboard" className={buttonClassName({ variant: "outline" })}>
-              Lihat di dasbor
-            </Link>
-          ) : null}
         </div>
         {packages.length === 0 ? (
-          <div className="mt-8 rounded-[var(--radius)] border border-dashed border-border bg-card/50 px-6 py-12 text-center">
+          <div className="mt-4 rounded-2xl border border-dashed border-border bg-card px-4 py-8 text-center">
             <p className="font-semibold">Belum ada paket terbit</p>
-            <p className="mt-1 text-sm text-muted-foreground">Administrator akan menerbitkan paket latihan segera.</p>
+            <p className="mt-1 text-sm text-muted-foreground">Paket akan muncul di sini setelah admin menerbitkannya.</p>
           </div>
         ) : (
-          <ul className="mt-8 grid gap-4 sm:grid-cols-2">
-            {packages.map((pack, index) => (
-              <li key={pack.id}>
-                <HoverLift className="h-full">
-                <Reveal delay={index * 0.04} className="h-full">
-                <Card className="h-full">
-                  <CardHeader>
-                    <CardTitle className="text-xl">{pack.title}</CardTitle>
-                    {pack.description ? (
-                      <CardDescription className="line-clamp-3 whitespace-pre-wrap">{pack.description}</CardDescription>
-                    ) : null}
-                  </CardHeader>
-                  <CardContent className="space-y-4">
-                    <div className="flex flex-wrap gap-2 text-xs font-medium">
-                      <span className="rounded-full bg-primary-soft px-2.5 py-1 text-primary">
-                        {Number(pack.questionCount)} soal
-                      </span>
-                      <span className="rounded-full bg-muted px-2.5 py-1 text-muted-foreground">
-                        Lulus {pack.config.passingScore}
-                      </span>
-                      {pack.config.sectionOrder.map((section) => (
-                        <span key={section} className="rounded-full bg-muted px-2.5 py-1 text-muted-foreground">
-                          {section === "reading" ? "Membaca" : "Mendengar"}{" "}
-                          {pack.config.sectionDurationsMinutes[section]} mnt
-                        </span>
-                      ))}
-                    </div>
-                    <Link
-                      href={user ? "/dashboard" : "/login"}
-                      className={buttonClassName({ variant: "soft", className: "w-full sm:w-auto" })}
-                    >
-                      {user ? "Mulai dari dasbor" : "Masuk untuk mulai"}
-                      <ArrowRight className="h-4 w-4" aria-hidden />
-                    </Link>
-                  </CardContent>
-                </Card>
-                </Reveal>
-                </HoverLift>
+          <ul className="mt-4 grid gap-2 sm:grid-cols-2">
+            {packages.map((pack) => (
+              <li key={pack.id} className="rounded-2xl border border-border bg-card p-4">
+                <h3 className="text-lg font-semibold">{pack.title}</h3>
+                {pack.description ? (
+                  <p className="mt-1 line-clamp-3 text-sm leading-6 text-muted-foreground">{pack.description}</p>
+                ) : null}
+                <p className="mt-3 text-xs font-medium text-muted-foreground">
+                  {Number(pack.questionCount)} soal · lulus {pack.config.passingScore}
+                </p>
+                <Link
+                  href={user ? "/dashboard" : "/login"}
+                  className={buttonClassName({ variant: "soft", className: "mt-3 w-full sm:w-auto" })}
+                >
+                  {user ? "Mulai dari dasbor" : "Masuk untuk mulai"}
+                  <ArrowRight className="h-4 w-4" aria-hidden />
+                </Link>
               </li>
             ))}
           </ul>
         )}
       </section>
 
-      {/* FAQ */}
-      <section id="faq" className="border-t border-border/70 bg-card/30">
-        <div className="mx-auto w-full max-w-6xl px-4 py-14 sm:px-6 sm:py-20">
-          <div className="grid gap-10 lg:grid-cols-[0.8fr_1.2fr]">
-            <div>
-              <p className="text-sm font-semibold uppercase tracking-[0.16em] text-primary">FAQ</p>
-              <h2 className="mt-2 text-[length:var(--text-title)] font-bold tracking-tight">{content.faqTitle}</h2>
-              <p className="mt-3 text-muted-foreground">
-                Jawaban singkat seputar platform. Detail lengkap ada di halaman FAQ.
-              </p>
-              <Link href="/faq" className={buttonClassName({ variant: "outline", className: "mt-6" })}>
-                Buka FAQ lengkap
-              </Link>
-            </div>
-            <div>
-              {faqItems.length === 0 ? (
-                <p className="text-sm text-muted-foreground">Belum ada FAQ yang dikonfigurasi.</p>
-              ) : (
-                <AccordionList items={faqItems} />
-              )}
-            </div>
+      <section id="faq" className="border-t border-border bg-card">
+        <div className="mx-auto grid w-full max-w-6xl gap-4 px-4 py-8 sm:px-6 lg:grid-cols-[0.8fr_1.2fr]">
+          <div>
+            <h2 className="text-2xl font-bold tracking-tight">{content.faqTitle}</h2>
+            <p className="mt-2 text-sm leading-6 text-muted-foreground">Jawaban singkat. Detail ada di halaman FAQ.</p>
+            <Link href="/faq" className={buttonClassName({ variant: "outline", className: "mt-4" })}>
+              Buka FAQ lengkap
+            </Link>
+          </div>
+          <div>
+            {faqItems.length === 0 ? (
+              <p className="text-sm text-muted-foreground">Belum ada FAQ yang dikonfigurasi.</p>
+            ) : (
+              <AccordionList items={faqItems} />
+            )}
           </div>
         </div>
       </section>
 
-      {/* Bottom CTA */}
-      <section className="mx-auto w-full max-w-6xl px-4 py-14 sm:px-6 sm:py-16">
-        <div className="relative overflow-hidden rounded-[var(--radius-xl)] border border-primary/20 bg-primary px-6 py-10 text-primary-foreground shadow-[var(--shadow-lift)] sm:px-10 sm:py-12">
-          <div
-            className="pointer-events-none absolute -right-10 -top-10 h-40 w-40 rounded-full bg-white/10 blur-2xl"
-            aria-hidden
-          />
-          <div className="relative max-w-2xl space-y-4">
-            <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">Siap mengasah kemampuan Korea Anda?</h2>
-            <p className="text-primary-foreground/90">
-              Latihan mandiri, hasil terukur, dan antarmuka yang nyaman di ponsel. {general.disclaimer}
-            </p>
-            <div className="flex flex-wrap gap-3 pt-1">
-              <Link
-                href={ctaHref}
-                className={buttonClassName({
-                  size: "lg",
-                  className: "bg-card text-card-foreground hover:bg-card/90",
-                })}
-              >
-                {ctaLabel}
-              </Link>
-              <Link
-                href="/faq"
-                className={buttonClassName({
-                  variant: "outline",
-                  size: "lg",
-                  className: "border-primary-foreground/40 text-primary-foreground hover:bg-white/10",
-                })}
-              >
-                Pelajari dulu
-              </Link>
-            </div>
+      <section className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6">
+        <div className="rounded-2xl bg-primary px-4 py-6 text-primary-foreground sm:px-6">
+          <h2 className="text-2xl font-bold tracking-tight">Siap mengasah kemampuan Korea Anda?</h2>
+          <p className="mt-2 line-clamp-3 text-sm leading-6 text-primary-foreground/90">{general.disclaimer}</p>
+          <div className="mt-4 flex flex-col gap-2 sm:max-w-sm">
+            <Link href={ctaHref} className={buttonClassName({ size: "lg", className: "w-full bg-card text-card-foreground hover:bg-card/90" })}>
+              {ctaLabel}
+            </Link>
+            <Link
+              href="/faq"
+              className={buttonClassName({
+                variant: "outline",
+                size: "lg",
+                className: "w-full border-primary-foreground/40 text-primary-foreground hover:bg-white/10",
+              })}
+            >
+              Pelajari dulu
+            </Link>
           </div>
         </div>
       </section>

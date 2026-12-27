@@ -59,7 +59,7 @@ Next step: Rebuild the landing hero, preview, and sections (section 10E.B).
 
 ### Phase 14 — Compact member screens (section 10E)
 - [x] 14.1 Document requirements in AGENTS.md and PROGRESS.md
-- [ ] 14.2 Header: one row, menu sheet, no duplicate top menu
+- [x] 14.2 Header: one row, menu sheet, no duplicate top menu
 - [ ] 14.3 Landing: hero, preview, facts, 3 steps, no blobs
 - [ ] 14.4 Exam and practice screen: compact chrome, options, bottom bar
 - [ ] 14.5 Result screen: ring, counts, review filters
