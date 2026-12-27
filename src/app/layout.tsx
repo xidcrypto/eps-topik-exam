@@ -3,6 +3,8 @@ import { Suspense } from "react";
 import Script from "next/script";
 import { Noto_Sans_KR, Plus_Jakarta_Sans } from "next/font/google";
 import { AppChrome } from "@/components/app-chrome";
+import { NavigationProgress } from "@/components/spa/navigation-progress";
+import { ScrollRestorer } from "@/components/spa/scroll-restore";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { MaintenanceGate } from "@/components/maintenance-gate";
@@ -102,6 +104,8 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
             </MaintenanceGate>
           </AppChrome>
           <Suspense fallback={null}>
+            <NavigationProgress />
+            <ScrollRestorer />
             <PageViewTracker enabled={settings.visitors.trackingEnabled} />
           </Suspense>
         </ToastProvider>

@@ -14,9 +14,12 @@ export function SiteHeader({
   logoMediaId?: string | null;
 }) {
   return (
-    <header className="sticky top-0 z-40 border-b border-border/70 bg-background/85 backdrop-blur-xl supports-[backdrop-filter]:bg-background/70">
+    <header
+      className="sticky top-0 z-40 border-b border-border/70 bg-background/85 backdrop-blur-xl supports-[backdrop-filter]:bg-background/70"
+      style={{ viewTransitionName: "site-header" }}
+    >
       <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
-        <Link href="/" className="inline-flex min-h-11 items-center gap-2.5 font-semibold tracking-tight">
+        <Link href="/" prefetch transitionTypes={["nav-back"]} className="inline-flex min-h-11 items-center gap-2.5 font-semibold tracking-tight">
           {logoMediaId ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={`/api/media/${logoMediaId}`} alt="" className="h-9 w-9 rounded-xl object-cover shadow-[var(--shadow-xs)]" />
@@ -31,22 +34,24 @@ export function SiteHeader({
           <ThemeToggle />
           {!user ? (
             <>
-              <Link className={buttonClassName({ variant: "ghost", size: "sm", className: "hidden sm:inline-flex" })} href="/#fitur">
+              <Link prefetch className={buttonClassName({ variant: "ghost", size: "sm", className: "hidden sm:inline-flex" })} href="/#fitur">
                 Fitur
               </Link>
-              <Link className={buttonClassName({ variant: "ghost", size: "sm", className: "hidden md:inline-flex" })} href="/#cara-kerja">
+              <Link prefetch className={buttonClassName({ variant: "ghost", size: "sm", className: "hidden md:inline-flex" })} href="/#cara-kerja">
                 Cara kerja
               </Link>
-              <Link className={buttonClassName({ variant: "ghost", size: "sm" })} href="/login">
+              <Link prefetch className={buttonClassName({ variant: "ghost", size: "sm" })} href="/login">
                 Masuk
               </Link>
-              <Link className={buttonClassName({ variant: "primary", size: "sm" })} href="/register">
+              <Link prefetch className={buttonClassName({ variant: "primary", size: "sm" })} href="/register">
                 Daftar
               </Link>
             </>
           ) : (
             <>
               <Link
+                prefetch
+                transitionTypes={["nav-forward"]}
                 className={buttonClassName({ variant: "ghost", size: "sm" })}
                 href={user.role === "admin" ? "/admin" : "/dashboard"}
               >
@@ -54,10 +59,10 @@ export function SiteHeader({
               </Link>
               {user.role === "member" || user.role === "admin" ? (
                 <>
-                  <Link className={buttonClassName({ variant: "ghost", size: "sm" })} href="/practice">
+                  <Link prefetch transitionTypes={["nav-forward"]} className={buttonClassName({ variant: "ghost", size: "sm" })} href="/practice">
                     Latihan
                   </Link>
-                  <Link className={buttonClassName({ variant: "ghost", size: "sm" })} href="/history">
+                  <Link prefetch transitionTypes={["nav-forward"]} className={buttonClassName({ variant: "ghost", size: "sm" })} href="/history">
                     Riwayat
                   </Link>
                 </>

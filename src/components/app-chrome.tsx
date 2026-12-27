@@ -2,6 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
+import { PageTransition } from "@/components/spa/page-transition";
 
 /**
  * Hides global site header/footer during an active exam route so the CBT
@@ -23,7 +24,7 @@ export function AppChrome({
     <>
       {examMode ? null : header}
       <main id="konten" className="w-full flex-1">
-        {children}
+        <PageTransition>{children}</PageTransition>
       </main>
       {examMode ? null : footer}
     </>

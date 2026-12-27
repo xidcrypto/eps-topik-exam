@@ -130,6 +130,8 @@ export function AdminShell({
                 <li key={item.href}>
                   <Link
                     href={item.href}
+                    prefetch
+                    transitionTypes={[active ? "nav-back" : "nav-forward"]}
                     title={opts.compact ? item.label : undefined}
                     onClick={opts.onNavigate}
                     className={cn(
@@ -178,6 +180,7 @@ export function AdminShell({
           "hidden shrink-0 transition-[width] duration-200 lg:block",
           collapsed ? "w-[4.5rem]" : "w-60",
         )}
+        style={{ viewTransitionName: "admin-sidebar" }}
       >
         <div className="sticky top-24 space-y-4 rounded-[var(--radius-lg)] border border-border bg-card p-3 shadow-[var(--shadow-soft)]">
           <div className={cn("flex items-start gap-2 px-1", collapsed && "justify-center")}>

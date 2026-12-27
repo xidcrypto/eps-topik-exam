@@ -342,3 +342,92 @@ html[data-theme="dark"] .skeleton-shimmer {
     color-mix(in srgb, var(--primary) 72%, white)
   );
 }
+
+/* App Router view transitions. Unsupported browsers ignore these and swap instantly. */
+::view-transition {
+  pointer-events: none;
+}
+
+::view-transition-group(site-header),
+::view-transition-group(member-nav),
+::view-transition-group(admin-sidebar) {
+  animation: none;
+  z-index: 60;
+}
+
+::view-transition-old(site-header),
+::view-transition-old(member-nav),
+::view-transition-old(admin-sidebar) {
+  display: none;
+}
+
+::view-transition-new(site-header),
+::view-transition-new(member-nav),
+::view-transition-new(admin-sidebar) {
+  animation: none;
+}
+
+::view-transition-old(.fade) {
+  animation: 160ms ease both vt-fade reverse;
+}
+
+::view-transition-new(.fade) {
+  animation: 180ms ease both vt-fade;
+}
+
+::view-transition-old(.nav-forward) {
+  --slide-offset: -28px;
+  animation: 180ms ease both vt-fade reverse, 220ms ease both vt-slide reverse;
+}
+
+::view-transition-new(.nav-forward) {
+  --slide-offset: 28px;
+  animation: 180ms ease both vt-fade, 220ms ease both vt-slide;
+}
+
+::view-transition-old(.nav-back) {
+  --slide-offset: 28px;
+  animation: 180ms ease both vt-fade reverse, 220ms ease both vt-slide reverse;
+}
+
+::view-transition-new(.nav-back) {
+  --slide-offset: -28px;
+  animation: 180ms ease both vt-fade, 220ms ease both vt-slide;
+}
+
+@keyframes vt-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes vt-slide {
+  from { transform: translateX(var(--slide-offset)); }
+  to { transform: translateX(0); }
+}
+
+@keyframes nav-progress {
+  from { transform: translateX(-120%); }
+  to { transform: translateX(340%); }
+}
+
+.nav-progress-bar {
+  animation: nav-progress 900ms ease-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(*),
+  ::view-transition-new(*),
+  ::view-transition-group(*) {
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
+  }
+
+  .nav-progress-bar,
+  .animate-fade-up,
+  .animate-fade-in,
+  .animate-slide-in,
+  .animate-scale-in,
+  .skeleton-shimmer {
+    animation: none !important;
+  }
+}

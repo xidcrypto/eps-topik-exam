@@ -1,7 +1,7 @@
 # Progress
-Last updated: 2026-12-27 16:25 UTC
+Last updated: 2026-12-27 16:40 UTC
 Current phase: 12 — Light theme, SPA, overlays, motion
-Next step: 12.2 Persistent chrome, view transitions, progress bar, prefetch, suspense, scroll restore.
+Next step: 12.3 Optimistic answer/flag rollback; settings tab in the URL.
 
 ## Phases
 - [x] 1 Setup
@@ -37,7 +37,7 @@ Next step: 12.2 Persistent chrome, view transitions, progress bar, prefetch, sus
 
 ### Phase 12 — Light theme, SPA, overlays, motion (section 10D)
 - [x] 12.1 Light default: no system follow, visitor toggle, admin default, WCAG light tokens
-- [ ] 12.2 SPA: persistent chrome, view transitions, progress bar, prefetch, suspense, scroll restore
+- [x] 12.2 SPA: persistent chrome, view transitions, progress bar, prefetch, suspense, scroll restore
 - [ ] 12.3 Optimistic safe actions with rollback; URL filters already used; instant exam questions
 - [ ] 12.4 Overlays: focus trap, back-closes, drawer, sheet, command palette, tooltip, lightbox, unsaved warn, locked exam confirms
 - [ ] 12.5 Motion: stagger, hover, counters, confetti, blobs/glass on landing+login only; exam stays calm
