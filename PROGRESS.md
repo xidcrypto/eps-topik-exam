@@ -1,10 +1,10 @@
 # Progress
-Last updated: 2026-12-27
-Current phase: 1 — Setup
-Next step: Verify the production server over HTTP, recheck migrations/lockfile, and record the Phase 1 completion checkpoint.
+Last updated: 2026-12-27 11:22 UTC
+Current phase: 1 — Setup (complete)
+Next step: Start Phase 2 — split authentication into small tasks, then implement Argon2id passwords, database sessions, register/login/logout, and role guards with tests.
 
 ## Phases
-- [ ] 1 Setup
+- [x] 1 Setup
 - [ ] 2 Auth and roles
 - [ ] 3 Admin content
 - [ ] 4 Exam engine
@@ -18,7 +18,7 @@ Next step: Verify the production server over HTTP, recheck migrations/lockfile, 
 - [x] Scaffold Next.js, TypeScript, Tailwind, shadcn configuration, and test tooling.
 - [x] Validate environment and configure MySQL, Drizzle schema, and migrations.
 - [x] Implement database health endpoint and setup documentation.
-- [ ] Run lint, typecheck, tests, production build, and migration verification.
+- [x] Run lint, typecheck, tests, production build, and migration verification.
 
 ## Decisions
 - Implement only Phase 1 in this session; subsequent feature phases remain separate.
@@ -31,6 +31,7 @@ Next step: Verify the production server over HTTP, recheck migrations/lockfile, 
 - MySQL 8.4.13 is running locally with UTC and utf8mb4; a custom migration also explicitly sets table collations for externally provisioned databases.
 - Local .env uses generated passwords, mode 0600, and is ignored by git. No default administrator is created.
 - Phase 1 seed inserts missing site settings only. Registration starts closed; sample questions belong to Phase 3.
+- Next.js automatically appended its version-specific agent guidance to AGENTS.md during verification; retained and committed it.
 
 ## Known issues
 - None identified.
@@ -41,3 +42,5 @@ Next step: Verify the production server over HTTP, recheck migrations/lockfile, 
 - Database check passed: migrated tables, utf8mb4, Hangul/emoji, and UTC round-trip.
 - Playwright: 1 HTTP smoke test passed against the app and database. Mobile browser flow is not yet implemented or tested.
 - Production build passed with Next.js 16.5.3/Turbopack and standalone output.
+- Production server smoke passed: homepage 200 and database readiness 200. Temporary test servers were stopped afterward; MySQL remains running.
+- Frozen-lockfile install, migration rerun, and git diff whitespace check passed.
