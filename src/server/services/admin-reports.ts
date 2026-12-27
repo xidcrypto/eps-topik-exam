@@ -7,6 +7,7 @@ import {
   eq,
   gte,
   inArray,
+  isNull,
   like,
   lte,
   ne,
@@ -759,5 +760,6 @@ export async function listPublishedPackagesLite() {
   return db
     .select({ id: packages.id, title: packages.title, status: packages.status })
     .from(packages)
+    .where(and(eq(packages.status, "published"), isNull(packages.deletedAt)))
     .orderBy(asc(packages.title));
 }

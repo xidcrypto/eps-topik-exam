@@ -1,7 +1,7 @@
 # Progress
-Last updated: 2026-12-27 17:30 UTC
+Last updated: 2026-12-27 16:36 UTC
 Current phase: 13 — Admin SaaS
-Next step: 13.9 Last-admin protection, typed bulk delete, audit redaction, and soft-delete restore.
+Next step: 13.10 Run lint, typecheck, test, and build; record the real results.
 
 ## Phases
 - [x] 1 Setup
@@ -53,7 +53,7 @@ Next step: 13.9 Last-admin protection, typed bulk delete, audit redaction, and s
 - [x] 13.6 Question editor: live preview, autosave draft, duplicate, version history
 - [x] 13.7 Media library (player, unused) and CSV/XLSX import wizard
 - [x] 13.8 Package builder drag-and-drop, member profile, printable report and practice certificate
-- [ ] 13.9 Security: last admin, typed bulk delete, audit before/after, soft delete restore
+- [x] 13.9 Security: last admin, typed bulk delete, audit before/after, soft delete restore
 - [ ] 13.10 Tests plus lint, typecheck, test, and build; record real results
 
 ## Decisions
@@ -74,6 +74,8 @@ Next step: 13.9 Last-admin protection, typed bulk delete, audit redaction, and s
 - Question autosave writes drafts only, and refuses to change a published or trashed question. Restoring a revision writes a new revision instead of rewriting history. Identical snapshots are not stored again.
 - Spreadsheet import reads CSV and .xlsx (worksheet XML, 2 MB, 500 rows) without a spreadsheet library. Soft-deleted media stays readable so an attempt snapshot can still play it. A new question cannot attach trashed media.
 - A published package must match the exam setting's question count per section and may only contain published questions. Missing listening audio warns but does not block, because the sample package uses placeholders. Practice certificates and print reports are marked not official.
+- Package soft delete sets `deleted_at` and status `draft`, keeps question links, and restore clears `deleted_at` only. Saves are refused while a package is in the trash. Bulk delete requires the exact phrase `HAPUS`.
+- Audit writes and activity reads redact secret-key values and any `$argon2` string to `[redacted]`. Settings changes are logged as `before`/`after` through the same helper. Another admin can be deactivated only when at least one other active admin remains; self-deactivation stays blocked.
 - Media and categories stay under Konten so those tools are not hidden. The public site header and footer are hidden on `/admin`.
 
 ## Known issues

@@ -1,4 +1,6 @@
+import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
+import { buttonClassName } from "@/components/ui/button";
 import { pageMetadata } from "@/lib/seo";
 import { formatInTimeZone } from "@/lib/datetime";
 import { requireAdmin } from "@/server/auth/session";
@@ -41,7 +43,12 @@ export default async function AdminsPage() {
                   Bergabung {formatInTimeZone(row.createdAt, general.timezone)}
                 </p>
               </div>
-              <Badge tone={row.active ? "success" : "warning"}>{row.active ? "Aktif" : "Nonaktif"}</Badge>
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge tone={row.active ? "success" : "warning"}>{row.active ? "Aktif" : "Nonaktif"}</Badge>
+                <Link href={`/admin/members/${row.id}`} className={buttonClassName({ variant: "outline", size: "sm" })}>
+                  Detail
+                </Link>
+              </div>
             </li>
           ))}
         </ul>

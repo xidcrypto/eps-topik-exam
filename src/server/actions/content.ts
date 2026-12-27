@@ -10,6 +10,7 @@ import type {
 } from "@/lib/validation/content";
 import { hasTrustedOrigin } from "@/server/auth/origin";
 import { requireAdmin } from "@/server/auth/session";
+import { typedDeleteConfirmed } from "@/lib/admin-security";
 import { previewCsvImport } from "@/lib/csv";
 import { previewMappedRecords } from "@/lib/import-sheet";
 import {
@@ -29,8 +30,10 @@ import {
   importCsvRows,
   importMappedQuestionRows,
   restoreQuestionRevision,
+  restorePackages,
   restoreQuestions,
   savePackage,
+  softDeletePackages,
   saveQuestion,
   setQuestionStatus,
   softDeleteQuestions,
@@ -168,7 +171,7 @@ export async function bulkQuestionsAction(formData: FormData) {
   const intent = formString(formData, "intent");
   const ids = formData.getAll("ids").filter((value): value is string => typeof value === "string" && value.length > 0);
   if (intent === "delete") {
-    if (formString(formData, "confirmPhrase") !== "HAPUS") {
+    if (!typedDeleteConfirmed(formString(formData, "confirmPhrase"))) {
       throw new Error("Ketik HAPUS untuk menghapus soal.");
     }
     await softDeleteQuestions(ids, admin.id);
@@ -225,9 +228,33 @@ export async function savePackageAction(existingId: string | undefined, _prev: P
 export async function deletePackageAction(formData: FormData) {
   const admin = await guardMutation();
   const id = formString(formData, "id");
-  await deletePackage(id, admin.id);
+  if (formString(formData, "restore") === "1") {
+    await restorePackages([id], admin.id);
+    revalidatePath("/admin/packages");
+    revalidatePath(`/admin/packages/${id}`);
+    redirect("/admin/packages?trash=1");
+  }
+  const result = await deletePackage(id, admin.id);
+  if (!result.ok) throw new Error(result.message);
   revalidatePath("/admin/packages");
   redirect("/admin/packages");
+}
+
+export async function bulkPackagesAction(formData: FormData) {
+  const admin = await guardMutation();
+  const intent = formString(formData, "intent");
+  const ids = formData.getAll("ids").filter((value): value is string => typeof value === "string" && value.length > 0);
+  if (intent === "delete") {
+    if (!typedDeleteConfirmed(formString(formData, "confirmPhrase"))) {
+      throw new Error("Ketik HAPUS untuk menghapus paket.");
+    }
+    await softDeletePackages(ids, admin.id);
+  } else if (intent === "restore") {
+    await restorePackages(ids, admin.id);
+  } else {
+    throw new Error("Tindakan tidak dikenal.");
+  }
+  revalidatePath("/admin/packages");
 }
 
 export async function previewCsvAction(_prev: CsvImportState, formData: FormData): Promise<CsvImportState> {

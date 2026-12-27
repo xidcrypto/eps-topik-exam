@@ -1,5 +1,6 @@
 import "server-only";
 import { and, count, desc, eq, gte, like, lte, or, type SQL } from "drizzle-orm";
+import { redactAuditMeta } from "@/lib/admin-security";
 import { dayBoundsUtc } from "@/lib/datetime";
 import { db } from "@/server/db";
 import { auditLogs, users } from "@/server/db/schema";
@@ -61,7 +62,7 @@ export async function listActivityLogs(input: {
       id: r.id,
       action: r.action,
       target: r.target,
-      meta: r.meta,
+      meta: redactAuditMeta(r.meta),
       createdAt: r.createdAt.toISOString(),
       actor: r.actorId
         ? { id: r.actorId, name: r.actorName ?? "—", email: r.actorEmail ?? "—" }

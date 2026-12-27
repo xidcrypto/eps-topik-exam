@@ -1,8 +1,9 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { eq } from "drizzle-orm";
+import { and, count, eq, ne } from "drizzle-orm";
 import { z } from "zod";
+import { deactivationDecision } from "@/lib/admin-security";
 import { passwordSchema } from "@/lib/validation/auth";
 import { hasTrustedOrigin } from "@/server/auth/origin";
 import { hashPassword } from "@/server/auth/password";
@@ -33,12 +34,28 @@ export async function setMemberActiveAction(
     const active = String(formData.get("active") ?? "") === "1";
     if (!z.string().uuid().safeParse(userId).success) return { ok: false, message: "Anggota tidak valid." };
 
-    const [target] = await db.select().from(users).where(eq(users.id, userId));
+    const [target] = await db
+      .select({ id: users.id, email: users.email, role: users.role, active: users.active })
+      .from(users)
+      .where(eq(users.id, userId));
     if (!target) return { ok: false, message: "Anggota tidak ditemukan." };
-    if (target.id === g.admin.id) return { ok: false, message: "Anda tidak dapat menonaktifkan akun sendiri." };
-    if (target.role === "admin" && !active) {
-      return { ok: false, message: "Nonaktifkan admin lain tidak diizinkan lewat panel ini." };
+
+    let otherActiveAdmins = 0;
+    if (target.role === "admin" && target.active && !active && target.id !== g.admin.id) {
+      const [row] = await db
+        .select({ total: count() })
+        .from(users)
+        .where(and(eq(users.role, "admin"), eq(users.active, true), ne(users.id, target.id)));
+      otherActiveAdmins = Number(row?.total ?? 0);
     }
+    const decision = deactivationDecision({
+      isSelf: target.id === g.admin.id,
+      role: target.role,
+      currentlyActive: target.active,
+      nextActive: active,
+      otherActiveAdmins,
+    });
+    if (!decision.ok) return { ok: false, message: decision.message };
 
     await db.update(users).set({ active, updatedAt: new Date() }).where(eq(users.id, userId));
     if (!active) {
@@ -48,9 +65,15 @@ export async function setMemberActiveAction(
       actorId: g.admin.id,
       action: active ? "member.activate" : "member.deactivate",
       target: userId,
-      meta: { email: target.email, previous: target.active, next: active },
+      meta: {
+        email: target.email,
+        role: target.role,
+        before: { active: target.active },
+        after: { active },
+      },
     });
     revalidatePath("/admin/members");
+    revalidatePath("/admin/admins");
     revalidatePath(`/admin/members/${userId}`);
     return { ok: true, message: active ? "Akun diaktifkan." : "Akun dinonaktifkan dan sesi dicabut." };
   } catch {
@@ -73,7 +96,10 @@ export async function resetMemberPasswordAction(
       return { ok: false, message: parsed.error.issues[0]?.message ?? "Kata sandi tidak valid." };
     }
 
-    const [target] = await db.select().from(users).where(eq(users.id, userId));
+    const [target] = await db
+      .select({ id: users.id, email: users.email })
+      .from(users)
+      .where(eq(users.id, userId));
     if (!target) return { ok: false, message: "Anggota tidak ditemukan." };
 
     const passwordHash = await hashPassword(parsed.data);
@@ -101,7 +127,10 @@ export async function revokeMemberSessionsAction(
     if (!g.ok) return g;
     const userId = String(formData.get("userId") ?? "");
     if (!z.string().uuid().safeParse(userId).success) return { ok: false, message: "Anggota tidak valid." };
-    const [target] = await db.select().from(users).where(eq(users.id, userId));
+    const [target] = await db
+      .select({ id: users.id, email: users.email })
+      .from(users)
+      .where(eq(users.id, userId));
     if (!target) return { ok: false, message: "Anggota tidak ditemukan." };
 
     await db.delete(sessions).where(eq(sessions.userId, userId));

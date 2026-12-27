@@ -32,19 +32,22 @@ export default async function EditPackagePage({ params, searchParams }: Props) {
           <Badge tone={pack.status === "published" ? "success" : "default"}>
             {pack.status === "published" ? "Terbit" : "Draf"}
           </Badge>
+          {pack.deletedAt ? <Badge tone="warning">Sampah</Badge> : null}
           <h1 className="text-3xl font-bold">Edit paket</h1>
           {saved ? <p className="text-sm text-success" role="status">Perubahan disimpan.</p> : null}
         </div>
         <ConfirmSubmit
           action={deletePackageAction}
-          fields={{ id: pack.id }}
-          label="Hapus paket"
-          message={`Hapus paket “${pack.title}”?`}
+          fields={{ id: pack.id, restore: pack.deletedAt ? "1" : "" }}
+          label={pack.deletedAt ? "Pulihkan" : "Hapus paket"}
+          variant={pack.deletedAt ? "outline" : "danger"}
+          message={pack.deletedAt ? "Pulihkan paket ini dari sampah?" : `Pindahkan paket “${pack.title}” ke sampah?`}
         />
       </div>
       <div className="surface-card p-5 sm:p-6">
         <PackageForm
           packageId={pack.id}
+          trashed={Boolean(pack.deletedAt)}
           initial={{
             title: pack.title,
             description: pack.description,

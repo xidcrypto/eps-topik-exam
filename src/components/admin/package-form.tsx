@@ -30,6 +30,7 @@ export function PackageForm({
   questions,
   expected,
   pickerTruncated = false,
+  trashed = false,
 }: {
   packageId?: string;
   initial?: {
@@ -42,6 +43,7 @@ export function PackageForm({
   questions: QuestionOption[];
   expected: { reading: number; listening: number };
   pickerTruncated?: boolean;
+  trashed?: boolean;
 }) {
   const bound = savePackageAction.bind(null, packageId);
   const [dirty, setDirty] = useState(false);
@@ -74,7 +76,7 @@ export function PackageForm({
   });
 
   function markDirty() {
-    setDirty(true);
+    if (!trashed) setDirty(true);
   }
 
   function move(id: string, direction: -1 | 1) {
@@ -108,9 +110,14 @@ export function PackageForm({
   }
 
   return (
-    <form action={action} className="space-y-6" onInput={() => setDirty(true)} onSubmit={() => setDirty(false)}>
+    <form action={action} className="space-y-6" onInput={markDirty} onSubmit={() => setDirty(false)}>
       <UnsavedGuard dirty={dirty} />
       {ordered.map((id) => <input key={id} type="hidden" name="questionIds" value={id} />)}
+      {trashed ? (
+        <p role="status" className="rounded-lg border border-border bg-muted/40 p-3 text-sm">
+          Paket ini ada di sampah. Pulihkan sebelum mengubah.
+        </p>
+      ) : null}
       {state.message ? <p role="alert" className="rounded-lg border border-border bg-muted/40 p-3 text-sm">{state.message}</p> : null}
 
       <div className="grid gap-5 md:grid-cols-2">
@@ -294,7 +301,7 @@ export function PackageForm({
       </div>
 
       <div className="flex flex-wrap gap-3">
-        <Button type="submit" disabled={pending || publishBlocked}>{pending ? "Menyimpan…" : "Simpan paket"}</Button>
+        <Button type="submit" disabled={pending || publishBlocked || trashed}>{pending ? "Menyimpan…" : "Simpan paket"}</Button>
         <Link href="/admin/packages" className={buttonClassName({ variant: "outline" })}>Kembali</Link>
       </div>
       {publishBlocked ? <p className="text-sm text-destructive">Lengkapi paket, atau simpan sebagai draf.</p> : null}

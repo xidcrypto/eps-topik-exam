@@ -679,37 +679,51 @@ export async function savePackage(
   const id = existingId ?? randomUUID();
   const config: PackageConfig = parsed.data.config ?? DEFAULT_PACKAGE_CONFIG;
 
-  await db.transaction(async (tx) => {
-    if (existingId) {
-      const [current] = await tx.select({ id: packages.id }).from(packages).where(eq(packages.id, existingId));
-      if (!current) throw new Error("NOT_FOUND");
-      await tx.update(packages).set({
-        title: parsed.data.title,
-        description: emptyToNull(parsed.data.description),
-        config,
-        status: parsed.data.status,
-        updatedAt: now,
-      }).where(eq(packages.id, existingId));
-      await tx.delete(packageQuestions).where(eq(packageQuestions.packageId, existingId));
-    } else {
-      await tx.insert(packages).values({
-        id,
-        title: parsed.data.title,
-        description: emptyToNull(parsed.data.description),
-        config,
-        status: parsed.data.status,
-        createdAt: now,
-        updatedAt: now,
-      });
+  try {
+    await db.transaction(async (tx) => {
+      if (existingId) {
+        const [current] = await tx
+          .select({ id: packages.id, deletedAt: packages.deletedAt })
+          .from(packages)
+          .where(eq(packages.id, existingId));
+        if (!current) throw new Error("NOT_FOUND");
+        if (current.deletedAt) throw new Error("TRASHED");
+        await tx.update(packages).set({
+          title: parsed.data.title,
+          description: emptyToNull(parsed.data.description),
+          config,
+          status: parsed.data.status,
+          updatedAt: now,
+        }).where(and(eq(packages.id, existingId), isNull(packages.deletedAt)));
+        await tx.delete(packageQuestions).where(eq(packageQuestions.packageId, existingId));
+      } else {
+        await tx.insert(packages).values({
+          id,
+          title: parsed.data.title,
+          description: emptyToNull(parsed.data.description),
+          config,
+          status: parsed.data.status,
+          createdAt: now,
+          updatedAt: now,
+        });
+      }
+      if (questionIds.length) {
+        await tx.insert(packageQuestions).values(questionIds.map((questionId, index) => ({
+          packageId: id,
+          questionId,
+          position: index + 1,
+        })));
+      }
+    });
+  } catch (error) {
+    if (error instanceof Error && error.message === "NOT_FOUND") {
+      return { ok: false, state: { message: "Paket tidak ditemukan." } };
     }
-    if (questionIds.length) {
-      await tx.insert(packageQuestions).values(questionIds.map((questionId, index) => ({
-        packageId: id,
-        questionId,
-        position: index + 1,
-      })));
+    if (error instanceof Error && error.message === "TRASHED") {
+      return { ok: false, state: { message: "Paket di sampah tidak dapat disimpan. Pulihkan dulu." } };
     }
-  });
+    throw error;
+  }
 
   await writeAuditLog({
     actorId,
@@ -720,10 +734,60 @@ export async function savePackage(
   return { ok: true, id };
 }
 
+export async function softDeletePackages(ids: string[], actorId: string) {
+  const unique = [...new Set(ids)].slice(0, 100);
+  if (!unique.length) return { deleted: 0, message: "Tidak ada paket yang dipilih." };
+  const before = await db
+    .select({ id: packages.id, status: packages.status, deletedAt: packages.deletedAt })
+    .from(packages)
+    .where(and(inArray(packages.id, unique), isNull(packages.deletedAt)));
+  if (!before.length) return { deleted: 0, message: "Paket tidak ditemukan." };
+  const now = new Date();
+  await db
+    .update(packages)
+    .set({ deletedAt: now, status: "draft", updatedAt: now })
+    .where(inArray(packages.id, before.map((row) => row.id)));
+  await writeAuditLog({
+    actorId,
+    action: "package.soft_delete",
+    target: before.map((row) => row.id).join(",").slice(0, 240),
+    meta: {
+      before: before.map((row) => ({ id: row.id, status: row.status, deletedAt: row.deletedAt?.toISOString() ?? null })),
+      after: { deletedAt: now.toISOString(), status: "draft" },
+    },
+  });
+  return { deleted: before.length };
+}
+
+export async function restorePackages(ids: string[], actorId: string) {
+  const unique = [...new Set(ids)].slice(0, 100);
+  if (!unique.length) return { restored: 0 };
+  const before = await db
+    .select({ id: packages.id, deletedAt: packages.deletedAt })
+    .from(packages)
+    .where(and(inArray(packages.id, unique), isNotNull(packages.deletedAt)));
+  if (!before.length) return { restored: 0 };
+  await db
+    .update(packages)
+    .set({ deletedAt: null, updatedAt: new Date() })
+    .where(inArray(packages.id, before.map((row) => row.id)));
+  await writeAuditLog({
+    actorId,
+    action: "package.restore",
+    target: before.map((row) => row.id).join(",").slice(0, 240),
+    meta: {
+      before: before.map((row) => ({ id: row.id, deletedAt: row.deletedAt?.toISOString() ?? null })),
+      after: { deletedAt: null },
+    },
+  });
+  return { restored: before.length };
+}
+
 export async function deletePackage(id: string, actorId: string) {
-  await db.delete(packages).where(eq(packages.id, id));
-  await writeAuditLog({ actorId, action: "package.delete", target: id });
-  return { ok: true as const };
+  const result = await softDeletePackages([id], actorId);
+  return result.deleted
+    ? { ok: true as const }
+    : { ok: false as const, message: result.message ?? "Paket tidak ditemukan." };
 }
 
 async function insertImportedQuestions(

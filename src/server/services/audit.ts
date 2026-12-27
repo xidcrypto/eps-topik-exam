@@ -1,5 +1,6 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
+import { redactAuditMeta } from "@/lib/admin-security";
 import { db } from "@/server/db";
 import { auditLogs } from "@/server/db/schema";
 
@@ -14,7 +15,7 @@ export async function writeAuditLog(input: {
     actorId: input.actorId,
     action: input.action,
     target: input.target,
-    meta: input.meta,
+    meta: input.meta ? redactAuditMeta(input.meta) : undefined,
     createdAt: new Date(),
   });
 }

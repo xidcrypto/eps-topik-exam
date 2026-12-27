@@ -1,5 +1,4 @@
 import "server-only";
-import { randomUUID } from "node:crypto";
 import { cache } from "react";
 import {
   SETTINGS_DEFAULTS,
@@ -11,7 +10,8 @@ import {
   type SettingsGroup,
 } from "@/lib/settings/schema";
 import { db } from "@/server/db";
-import { auditLogs, settings } from "@/server/db/schema";
+import { settings } from "@/server/db/schema";
+import { writeAuditLog } from "@/server/services/audit";
 
 type CacheEntry = { value: AppSettings; loadedAt: number };
 
@@ -151,13 +151,11 @@ export async function saveSettingsGroup<G extends SettingsGroup>(input: {
       .onDuplicateKeyUpdate({ set: { value: general.siteName } });
   }
 
-  await db.insert(auditLogs).values({
-    id: randomUUID(),
+  await writeAuditLog({
     actorId: input.actorId,
     action: "settings.update",
     target: input.group,
-    meta: { old: previous, new: next },
-    createdAt: new Date(),
+    meta: { before: previous, after: next },
   });
 
   invalidateSettingsCache();

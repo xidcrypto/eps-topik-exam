@@ -5,6 +5,7 @@ import { ConfirmSubmit } from "@/components/admin/confirm-submit";
 import { DataTable, type TableColumn } from "@/components/admin/data-table";
 import { Badge } from "@/components/ui/badge";
 import { buttonClassName } from "@/components/ui/button";
+import { BULK_DELETE_PHRASE } from "@/lib/admin-security";
 import { bulkQuestionsAction, deleteQuestionAction, setQuestionStatusAction } from "@/server/actions/content";
 
 export type QuestionRow = {
@@ -126,7 +127,7 @@ export function QuestionsTable({
       bulkActions={
         trash
           ? [{ value: "restore", label: "Pulihkan", variant: "outline", confirm: "Pulihkan soal yang dipilih?" }]
-          : [{ value: "delete", label: "Hapus", variant: "danger", confirm: "Pindahkan soal yang dipilih ke sampah?", typed: "HAPUS" }]
+          : [{ value: "delete", label: "Hapus", variant: "danger", confirm: "Pindahkan soal yang dipilih ke sampah?", typed: BULK_DELETE_PHRASE }]
       }
     />
   );
