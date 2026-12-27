@@ -1,6 +1,8 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
+import { useFormConfirm } from "@/components/ui/form-confirm";
+import { UnsavedGuard } from "@/components/ui/unsaved-guard";
 import {
   deleteAnnouncementAction,
   saveAnnouncementAction,
@@ -33,9 +35,13 @@ export function AnnouncementForm({
 }) {
   const [state, action, pending] = useActionState(saveAnnouncementAction, initial);
   const [delState, delAction, delPending] = useActionState(deleteAnnouncementAction, initial);
+  const [dirty, setDirty] = useState(false);
+  const confirm = useFormConfirm();
 
   return (
     <div className="space-y-6">
+      <UnsavedGuard dirty={dirty} />
+      {confirm.dialog}
       {(state.message || delState.message) && (
         <p
           role="status"
@@ -47,7 +53,7 @@ export function AnnouncementForm({
         </p>
       )}
 
-      <form action={action} className="space-y-4">
+      <form action={action} className="space-y-4" onInput={() => setDirty(true)} onSubmit={() => setDirty(false)}>
         {initialValues?.id ? <input type="hidden" name="id" value={initialValues.id} /> : null}
         <div className="space-y-2">
           <Label htmlFor="title">Judul</Label>
@@ -95,7 +101,7 @@ export function AnnouncementForm({
         <form
           action={delAction}
           onSubmit={(e) => {
-            if (!window.confirm("Hapus pengumuman ini secara permanen?")) e.preventDefault();
+            confirm.guard(e, "Hapus pengumuman ini secara permanen?");
           }}
         >
           <input type="hidden" name="id" value={initialValues.id} />

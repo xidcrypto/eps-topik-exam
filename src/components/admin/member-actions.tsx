@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import { useFormConfirm } from "@/components/ui/form-confirm";
 import {
   resetMemberPasswordAction,
   revokeMemberSessionsAction,
@@ -25,6 +26,7 @@ export function MemberActions({
   const [resetState, resetAction, resetPending] = useActionState(resetMemberPasswordAction, initial);
   const [revokeState, revokeAction, revokePending] = useActionState(revokeMemberSessionsAction, initial);
 
+  const confirm = useFormConfirm();
   const message = activeState.message || resetState.message || revokeState.message;
   const ok = activeState.ok || resetState.ok || revokeState.ok;
 
@@ -39,17 +41,12 @@ export function MemberActions({
         </p>
       ) : null}
 
+      {confirm.dialog}
       <form
         action={activeAction}
         className="space-y-3"
         onSubmit={(e) => {
-          if (
-            !window.confirm(
-              active ? "Nonaktifkan akun ini dan cabut sesinya?" : "Aktifkan kembali akun ini?",
-            )
-          ) {
-            e.preventDefault();
-          }
+          confirm.guard(e, active ? "Nonaktifkan akun ini dan cabut sesinya?" : "Aktifkan kembali akun ini?");
         }}
       >
         <input type="hidden" name="userId" value={userId} />
@@ -64,7 +61,7 @@ export function MemberActions({
         action={revokeAction}
         className="space-y-3"
         onSubmit={(e) => {
-          if (!window.confirm("Cabut semua sesi masuk anggota ini?")) e.preventDefault();
+          confirm.guard(e, "Cabut semua sesi masuk anggota ini?");
         }}
       >
         <input type="hidden" name="userId" value={userId} />
@@ -77,7 +74,7 @@ export function MemberActions({
         action={resetAction}
         className="space-y-3 rounded-xl border border-border p-4"
         onSubmit={(e) => {
-          if (!window.confirm("Ganti kata sandi dan cabut semua sesi?")) e.preventDefault();
+          confirm.guard(e, "Ganti kata sandi dan cabut semua sesi?");
         }}
       >
         <input type="hidden" name="userId" value={userId} />

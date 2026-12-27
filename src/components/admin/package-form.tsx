@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
+import { UnsavedGuard } from "@/components/ui/unsaved-guard";
 import { savePackageAction } from "@/server/actions/content";
 import type { PackageFormState } from "@/lib/validation/content";
 import { DEFAULT_PACKAGE_CONFIG, type PackageConfig } from "@/lib/package-config";
@@ -32,12 +33,14 @@ export function PackageForm({
   questions: QuestionOption[];
 }) {
   const bound = savePackageAction.bind(null, packageId);
+  const [dirty, setDirty] = useState(false);
   const [state, action, pending] = useActionState<PackageFormState, FormData>(bound, {});
   const config = initial?.config ?? DEFAULT_PACKAGE_CONFIG;
   const selected = new Set(initial?.questionIds ?? []);
 
   return (
-    <form action={action} className="space-y-6">
+    <form action={action} className="space-y-6" onInput={() => setDirty(true)} onSubmit={() => setDirty(false)}>
+      <UnsavedGuard dirty={dirty} />
       {state.message ? <p role="alert" className="rounded-lg border border-border bg-muted/40 p-3 text-sm">{state.message}</p> : null}
 
       <div className="grid gap-5 md:grid-cols-2">

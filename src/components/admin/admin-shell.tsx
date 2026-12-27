@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Activity,
   BarChart3,
@@ -19,10 +19,12 @@ import {
   Settings,
   Shield,
   Users,
-  X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { AdminCommandPalette } from "@/components/admin/command-palette";
 import { buttonClassName } from "@/components/ui/button";
+import { Drawer } from "@/components/ui/drawer";
+import { Tooltip } from "@/components/ui/tooltip";
 
 type NavItem = {
   href: string;
@@ -81,14 +83,6 @@ export function AdminShell({
   const pathname = usePathname();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
-  const titleId = useId();
-
-  useEffect(() => {
-    document.body.style.overflow = drawerOpen ? "hidden" : "";
-    return () => {
-      document.body.style.overflow = "";
-    };
-  }, [drawerOpen]);
 
   useEffect(() => {
     try {
@@ -128,6 +122,7 @@ export function AdminShell({
               const active = isActive(pathname, item);
               return (
                 <li key={item.href}>
+                  <Tooltip label={item.label} className={opts.compact ? undefined : "contents"}>
                   <Link
                     href={item.href}
                     prefetch
@@ -145,6 +140,7 @@ export function AdminShell({
                     <Icon className="h-4 w-4 shrink-0" aria-hidden />
                     {!opts.compact ? <span className="truncate">{item.label}</span> : null}
                   </Link>
+                  </Tooltip>
                 </li>
               );
             })}
@@ -162,16 +158,24 @@ export function AdminShell({
           <p className="text-sm font-semibold text-primary">Administrator</p>
           <p className="text-sm text-muted-foreground">{userName}</p>
         </div>
-        <button
-          type="button"
-          className={buttonClassName({ variant: "outline", size: "sm" })}
-          aria-expanded={drawerOpen}
-          aria-controls="admin-drawer"
-          onClick={() => setDrawerOpen(true)}
-        >
-          <Menu className="h-4 w-4" aria-hidden />
-          Menu
-        </button>
+        <div className="flex gap-2">
+          <button
+            type="button"
+            className={buttonClassName({ variant: "outline", size: "sm" })}
+            onClick={() => window.dispatchEvent(new Event("eps-command-palette"))}
+          >
+            Cari
+          </button>
+          <button
+            type="button"
+            className={buttonClassName({ variant: "outline", size: "sm" })}
+            aria-expanded={drawerOpen}
+            onClick={() => setDrawerOpen(true)}
+          >
+            <Menu className="h-4 w-4" aria-hidden />
+            Menu
+          </button>
+        </div>
       </div>
 
       {/* Desktop sidebar */}
@@ -193,6 +197,15 @@ export function AdminShell({
             <button
               type="button"
               className={buttonClassName({ variant: "ghost", size: "icon", className: "h-9 w-9 shrink-0" })}
+              onClick={() => window.dispatchEvent(new Event("eps-command-palette"))}
+              aria-label="Buka palet perintah"
+              title="Ctrl+K"
+            >
+              <span className="text-xs font-semibold">⌘K</span>
+            </button>
+            <button
+              type="button"
+              className={buttonClassName({ variant: "ghost", size: "icon", className: "h-9 w-9 shrink-0" })}
               onClick={toggleCollapsed}
               aria-label={collapsed ? "Perluas sidebar" : "Ciutkan sidebar"}
               aria-pressed={collapsed}
@@ -204,39 +217,13 @@ export function AdminShell({
         </div>
       </aside>
 
-      {/* Mobile drawer */}
-      {drawerOpen ? (
-        <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-labelledby={titleId}>
-          <button
-            type="button"
-            className="absolute inset-0 bg-[var(--overlay)]"
-            aria-label="Tutup menu"
-            onClick={() => setDrawerOpen(false)}
-          />
-          <div
-            id="admin-drawer"
-            className="absolute inset-y-0 left-0 flex w-[min(20rem,90vw)] flex-col gap-4 overflow-y-auto bg-card p-5 shadow-[var(--shadow-lift)] animate-slide-in"
-          >
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <p id={titleId} className="font-semibold">
-                  Menu admin
-                </p>
-                <p className="text-sm text-muted-foreground">{userName}</p>
-              </div>
-              <button
-                type="button"
-                className={buttonClassName({ variant: "ghost", size: "icon", className: "h-10 w-10" })}
-                onClick={() => setDrawerOpen(false)}
-                aria-label="Tutup"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-            {nav({ onNavigate: () => setDrawerOpen(false) })}
-          </div>
-        </div>
-      ) : null}
+      <Drawer open={drawerOpen} onOpenChange={setDrawerOpen} title="Menu admin" className="lg:hidden">
+        <p className="text-sm text-muted-foreground">{userName}</p>
+        {nav({ onNavigate: () => setDrawerOpen(false) })}
+      </Drawer>
+      <AdminCommandPalette
+        items={groups.flatMap((group) => group.items.map((item) => ({ href: item.href, label: item.label, group: group.title })))}
+      />
 
       <div className="min-w-0 flex-1 animate-fade-up">{children}</div>
     </div>

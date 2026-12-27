@@ -23,6 +23,9 @@ import {
 import type { ClientExamAnswer, ClientExamQuestion, StudentAttemptView } from "@/lib/exam-types";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { useFormConfirm } from "@/components/ui/form-confirm";
+import { Lightbox } from "@/components/ui/lightbox";
+import { Sheet } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 
 type LocalFeedback = {
@@ -67,6 +70,7 @@ export function ExamShell({ initial }: { initial: StudentAttemptView }) {
   const [imageLightbox, setImageLightbox] = useState(false);
   const [navOpen, setNavOpen] = useState(false);
   const [pending, startTransition] = useTransition();
+  const submitConfirm = useFormConfirm(true);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const timerRef = useRef<HTMLSpanElement | null>(null);
   const reloadedRef = useRef(false);
@@ -685,9 +689,7 @@ export function ExamShell({ initial }: { initial: StudentAttemptView }) {
                   unanswered > 0
                     ? `Masih ada ${unanswered} soal belum dijawab. Kirim seluruh sesi sekarang?`
                     : "Kirim seluruh sesi sekarang? Jawaban tidak dapat diubah setelah dikirim.";
-                if (!window.confirm(msg)) {
-                  event.preventDefault();
-                }
+                submitConfirm.guard(event, msg);
               }}
             >
               <input type="hidden" name="attemptId" value={initial.id} />
@@ -699,7 +701,7 @@ export function ExamShell({ initial }: { initial: StudentAttemptView }) {
         </section>
 
         {/* Side panel */}
-        <aside className={cn("w-full space-y-4 lg:sticky lg:top-28 lg:w-72 lg:shrink-0", !navOpen && "hidden lg:block")}>
+        <aside className="hidden w-full space-y-4 lg:sticky lg:top-28 lg:block lg:w-72 lg:shrink-0">
           <div className="surface-card space-y-3 p-4">
             <p className="text-sm font-semibold">Navigator soal</p>
             {navigatorGrid}
@@ -733,9 +735,7 @@ export function ExamShell({ initial }: { initial: StudentAttemptView }) {
                   unanswered > 0
                     ? `Masih ada ${unanswered} soal belum dijawab. Kirim seluruh sesi sekarang?`
                     : "Kirim seluruh sesi sekarang? Jawaban tidak dapat diubah setelah dikirim.";
-                if (!window.confirm(msg)) {
-                  event.preventDefault();
-                }
+                submitConfirm.guard(event, msg);
               }}
             >
               <input type="hidden" name="attemptId" value={initial.id} />
@@ -747,23 +747,16 @@ export function ExamShell({ initial }: { initial: StudentAttemptView }) {
         </aside>
       </div>
 
-      {/* Image lightbox */}
-      {imageLightbox && current.imageId ? (
-        <div
-          className="fixed inset-0 z-[80] flex items-center justify-center bg-[var(--overlay)] p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Gambar soal diperbesar"
-        >
-          <button type="button" className="absolute inset-0" aria-label="Tutup" onClick={() => setImageLightbox(false)} />
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={`/api/media/${current.imageId}`}
-            alt="Gambar soal"
-            className="relative z-[1] max-h-[90dvh] max-w-full rounded-xl object-contain shadow-[var(--shadow-lift)]"
-          />
-        </div>
-      ) : null}
+      <Sheet open={navOpen} onOpenChange={setNavOpen} title="Navigator soal">
+        {navigatorGrid}
+      </Sheet>
+      {submitConfirm.dialog}
+      <Lightbox
+        open={imageLightbox && Boolean(current?.imageId)}
+        onOpenChange={setImageLightbox}
+        src={current?.imageId ? `/api/media/${current.imageId}` : ""}
+        alt="Gambar soal"
+      />
     </div>
   );
 }

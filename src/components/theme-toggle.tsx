@@ -4,6 +4,7 @@ import { Moon, Sun } from "lucide-react";
 import { useEffect, useState } from "react";
 import { THEME_STORAGE_KEY, themeColors, type ThemeChoice } from "@/lib/theme";
 import { buttonClassName } from "@/components/ui/button";
+import { Tooltip } from "@/components/ui/tooltip";
 
 function applyTheme(theme: ThemeChoice) {
   const root = document.documentElement;
@@ -27,7 +28,9 @@ export function ThemeToggle({ className }: { className?: string }) {
 
   const next: ThemeChoice = theme === "dark" ? "light" : "dark";
 
+  const label = next === "dark" ? "Ganti ke tema gelap" : "Ganti ke tema terang";
   return (
+    <Tooltip label={label}>
     <button
       type="button"
       className={buttonClassName({ variant: "ghost", size: "icon", className })}
@@ -40,5 +43,6 @@ export function ThemeToggle({ className }: { className?: string }) {
     >
       {theme === "dark" ? <Sun className="h-4 w-4" aria-hidden /> : <Moon className="h-4 w-4" aria-hidden />}
     </button>
+    </Tooltip>
   );
 }

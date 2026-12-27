@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import { useFormConfirm } from "@/components/ui/form-confirm";
 import {
   purgeVisitorRawDataAction,
   type VisitorsAdminState,
@@ -11,18 +12,14 @@ const initial: VisitorsAdminState = {};
 
 export function PurgeVisitorsButton() {
   const [state, action, pending] = useActionState(purgeVisitorRawDataAction, initial);
+  const confirm = useFormConfirm();
   return (
     <div className="space-y-2">
+      {confirm.dialog}
       <form
         action={action}
         onSubmit={(e) => {
-          if (
-            !window.confirm(
-              "Hapus data kunjungan mentah di luar masa retensi? Agregat harian tetap disimpan.",
-            )
-          ) {
-            e.preventDefault();
-          }
+          confirm.guard(e, "Hapus data kunjungan mentah di luar masa retensi? Agregat harian tetap disimpan.");
         }}
       >
         <Button type="submit" variant="outline" size="sm" disabled={pending}>

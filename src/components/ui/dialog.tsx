@@ -1,15 +1,10 @@
 "use client";
 
-import {
-  useEffect,
-  useId,
-  useRef,
-  type HTMLAttributes,
-  type ReactNode,
-} from "react";
+import { useId, type HTMLAttributes, type ReactNode } from "react";
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { useOverlay } from "@/components/ui/use-overlay";
 
 type DialogProps = {
   open: boolean;
@@ -19,8 +14,10 @@ type DialogProps = {
   children?: ReactNode;
   footer?: ReactNode;
   className?: string;
-  /** When true, Escape and backdrop click do not close. */
+  /** Escape and backdrop do not close. A visible choice is required. */
   locked?: boolean;
+  /** Push a history entry so Back closes this overlay. Ignored on /exam. */
+  history?: boolean;
 };
 
 export function Dialog({
@@ -32,34 +29,25 @@ export function Dialog({
   footer,
   className,
   locked = false,
+  history = true,
 }: DialogProps) {
   const titleId = useId();
   const descId = useId();
-  const panelRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !locked) onOpenChange(false);
-    };
-    window.addEventListener("keydown", onKey);
-    panelRef.current?.focus();
-    return () => {
-      document.body.style.overflow = prev;
-      window.removeEventListener("keydown", onKey);
-    };
-  }, [open, locked, onOpenChange]);
+  const panelRef = useOverlay({
+    open,
+    locked,
+    history,
+    onClose: () => onOpenChange(false),
+  });
 
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-[90] flex items-end justify-center p-0 sm:items-center sm:p-4" role="presentation">
+    <div className="fixed inset-0 z-[100] flex items-end justify-center p-0 sm:items-center sm:p-4" role="presentation">
       <button
         type="button"
         className="absolute inset-0 bg-[var(--overlay)] animate-fade-in"
-        aria-label="Tutup dialog"
+        aria-label={locked ? "Dialog terkunci" : "Tutup dialog"}
         disabled={locked}
         onClick={() => {
           if (!locked) onOpenChange(false);
@@ -73,7 +61,7 @@ export function Dialog({
         aria-describedby={description ? descId : undefined}
         tabIndex={-1}
         className={cn(
-          "relative z-[1] max-h-[min(92dvh,720px)] w-full overflow-y-auto rounded-t-[var(--radius-lg)] border border-border bg-card p-5 shadow-[var(--shadow-lift)] animate-scale-in sm:max-w-lg sm:rounded-[var(--radius-lg)] sm:p-6",
+          "relative z-[1] max-h-[min(92dvh,720px)] w-full overflow-y-auto rounded-t-[var(--radius-lg)] border border-border bg-card p-5 shadow-[var(--shadow-lift)] outline-none animate-scale-in sm:max-w-lg sm:rounded-[var(--radius-lg)] sm:p-6",
           className,
         )}
       >

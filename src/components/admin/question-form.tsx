@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useActionState, useState } from "react";
+import { UnsavedGuard } from "@/components/ui/unsaved-guard";
 import { saveQuestionAction } from "@/server/actions/content";
 import type { QuestionFormState } from "@/lib/validation/content";
 import { Button, buttonClassName } from "@/components/ui/button";
@@ -31,12 +32,14 @@ export function QuestionForm({
 }) {
   const bound = saveQuestionAction.bind(null, questionId);
   const [state, action, pending] = useActionState<QuestionFormState, FormData>(bound, {});
+  const [dirty, setDirty] = useState(false);
   const [imageId, setImageId] = useState(initial?.imageId ?? "");
   const [audioId, setAudioId] = useState(initial?.audioId ?? "");
   const correctDefault = initial?.options?.find((option) => option.isCorrect)?.position ?? 1;
 
   return (
-    <form action={action} className="space-y-6">
+    <form action={action} className="space-y-6" onInput={() => setDirty(true)} onSubmit={() => setDirty(false)}>
+      <UnsavedGuard dirty={dirty} />
       {state.message ? <p role="alert" className="rounded-lg border border-border bg-muted/40 p-3 text-sm">{state.message}</p> : null}
 
       <div className="grid gap-5 md:grid-cols-2">

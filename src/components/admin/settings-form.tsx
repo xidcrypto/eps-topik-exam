@@ -5,6 +5,8 @@ import { useSearchParams } from "next/navigation";
 import { useActionState, useMemo, useState } from "react";
 import { resetSettingsAction, saveSettingsAction, type SettingsActionState } from "@/server/actions/settings";
 import { settingsGroups, type AppSettings, type SettingsGroup } from "@/lib/settings/schema";
+import { UnsavedGuard } from "@/components/ui/unsaved-guard";
+import { useFormConfirm } from "@/components/ui/form-confirm";
 import { Button } from "@/components/ui/button";
 import { Input, Label, Select, TextArea } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
@@ -50,6 +52,8 @@ export function SettingsForm({ initial }: { initial: AppSettings }) {
   const tab: SettingsGroup = isSettingsTab(requested) ? requested : "general";
   const [draft, setDraft] = useState<AppSettings>(initial);
   const [saveState, saveAction, savePending] = useActionState(saveSettingsAction, initialState);
+  const resetConfirm = useFormConfirm();
+  const dirty = JSON.stringify(draft) !== JSON.stringify(initial);
   const [resetState, resetAction, resetPending] = useActionState(resetSettingsAction, initialState);
 
   const payload = useMemo(() => JSON.stringify(draft[tab]), [draft, tab]);
@@ -63,6 +67,8 @@ export function SettingsForm({ initial }: { initial: AppSettings }) {
 
   return (
     <div className="space-y-6">
+      <UnsavedGuard dirty={dirty} />
+      {resetConfirm.dialog}
       <div className="flex flex-wrap gap-2">
         {tabs.map((item) => (
           <Link
@@ -616,9 +622,7 @@ export function SettingsForm({ initial }: { initial: AppSettings }) {
           <form
             action={resetAction}
             onSubmit={(event) => {
-              if (!window.confirm("Reset tab ini ke nilai bawaan? Perubahan tersimpan akan diganti.")) {
-                event.preventDefault();
-              }
+              resetConfirm.guard(event, "Reset tab ini ke nilai bawaan? Perubahan tersimpan akan diganti.");
             }}
           >
             <input type="hidden" name="group" value={tab} />
