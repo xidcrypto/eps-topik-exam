@@ -147,6 +147,12 @@ export default async function ResultsPage({ params }: PageProps) {
           ) : null}
 
           <div className="flex flex-wrap gap-3">
+            <Link href={`/results/${attemptId}/print`} className={buttonClassName({ variant: "outline" })}>
+              Cetak laporan
+            </Link>
+            <Link href={`/results/${attemptId}/certificate`} className={buttonClassName({ variant: "outline" })}>
+              Sertifikat latihan
+            </Link>
             <Link href={`/results/${attemptId}/review`} className={buttonClassName({ size: "lg" })}>
               Tinjau jawaban
               <ArrowRight className="h-4 w-4" aria-hidden />

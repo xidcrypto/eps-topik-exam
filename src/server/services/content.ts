@@ -4,6 +4,7 @@ import type { z } from "zod";
 import { and, asc, count, desc, eq, inArray, isNull, isNotNull, like, or, sql } from "drizzle-orm";
 import { previewCsvImport } from "@/lib/csv";
 import { previewMappedRecords } from "@/lib/import-sheet";
+import { packageCompleteness } from "@/lib/package-completeness";
 import { questionSnapshotsEqual } from "@/lib/question-snapshot";
 import {
   categorySchema,
@@ -30,6 +31,7 @@ import {
   type QuestionRevisionSnapshot,
 } from "@/server/db/schema";
 import { mediaExists } from "./media";
+import { getSettingsGroup } from "./settings";
 import { writeAuditLog } from "./audit";
 
 function snapshotFromQuestion(data: {
@@ -562,6 +564,8 @@ export async function getPackageDetail(id: string) {
       status: questions.status,
       section: categories.section,
       categoryName: categories.name,
+      audioId: questions.audioId,
+      deletedAt: questions.deletedAt,
     })
     .from(packageQuestions)
     .innerJoin(questions, eq(questions.id, packageQuestions.questionId))
@@ -569,6 +573,44 @@ export async function getPackageDetail(id: string) {
     .where(eq(packageQuestions.packageId, id))
     .orderBy(asc(packageQuestions.position));
   return { ...pack, questions: linked };
+}
+
+export async function listQuestionsForPackage(includeIds: string[] = []) {
+  const columns = {
+    id: questions.id,
+    prompt: questions.prompt,
+    status: questions.status,
+    categoryName: categories.name,
+    section: categories.section,
+    audioId: questions.audioId,
+    deletedAt: questions.deletedAt,
+  };
+  const base = await db
+    .select(columns)
+    .from(questions)
+    .innerJoin(categories, eq(categories.id, questions.categoryId))
+    .where(isNull(questions.deletedAt))
+    .orderBy(desc(questions.updatedAt))
+    .limit(400);
+  const have = new Set(base.map((row) => row.id));
+  const missing = includeIds.filter((id) => !have.has(id));
+  const extra = missing.length
+    ? await db
+      .select(columns)
+      .from(questions)
+      .innerJoin(categories, eq(categories.id, questions.categoryId))
+      .where(and(inArray(questions.id, missing), isNull(questions.deletedAt)))
+    : [];
+  const [totalRow] = await db.select({ total: count() }).from(questions).where(isNull(questions.deletedAt));
+  const rows = [...extra, ...base].map((row) => ({
+    id: row.id,
+    prompt: row.prompt,
+    status: row.status,
+    categoryName: row.categoryName,
+    section: row.section,
+    hasAudio: Boolean(row.audioId),
+  }));
+  return { rows, truncated: Number(totalRow?.total ?? 0) > 400 };
 }
 
 export async function savePackage(
@@ -584,27 +626,53 @@ export async function savePackage(
   const questionIds = parsed.data.questionIds;
   if (questionIds.length) {
     const found = await db
-      .select({ id: questions.id, status: questions.status, section: categories.section })
+      .select({
+        id: questions.id,
+        status: questions.status,
+        section: categories.section,
+        audioId: questions.audioId,
+        deletedAt: questions.deletedAt,
+      })
       .from(questions)
       .innerJoin(categories, eq(categories.id, questions.categoryId))
       .where(inArray(questions.id, questionIds));
-    if (found.length !== questionIds.length) {
+    const byId = new Map(found.map((row) => [row.id, row]));
+    if (questionIds.some((id) => !byId.has(id))) {
       return { ok: false, state: { errors: { questionIds: ["Beberapa soal tidak ditemukan."] } } };
     }
-    if (parsed.data.status === "published") {
-      const unpublished = found.filter((row) => row.status !== "published");
-      if (unpublished.length) {
-        return { ok: false, state: { message: "Paket terbit hanya boleh berisi soal yang sudah dipublikasikan." } };
-      }
-      for (const section of parsed.data.config.sectionOrder) {
-        const countForSection = found.filter((row) => row.section === section).length;
-        if (countForSection === 0) {
-          return { ok: false, state: { message: `Paket terbit membutuhkan setidaknya satu soal ${section}.` } };
-        }
-      }
-    }
+    const exam = await getSettingsGroup("exam");
+    const check = packageCompleteness({
+      questions: questionIds.map((id) => {
+        const row = byId.get(id)!;
+        return {
+          id,
+          section: row.section,
+          status: row.status,
+          hasAudio: Boolean(row.audioId),
+          trashed: Boolean(row.deletedAt),
+        };
+      }),
+      sectionOrder: parsed.data.config.sectionOrder,
+      expected: {
+        reading: exam.defaultReadingQuestions,
+        listening: exam.defaultListeningQuestions,
+      },
+    });
+    const blocked = check.issues.find((issue) => issue.level === "block")
+      ?? (parsed.data.status === "published" ? check.issues.find((issue) => issue.level === "publish") : undefined);
+    if (blocked) return { ok: false, state: { message: blocked.text } };
   } else if (parsed.data.status === "published") {
-    return { ok: false, state: { message: "Paket terbit membutuhkan soal." } };
+    const exam = await getSettingsGroup("exam");
+    const check = packageCompleteness({
+      questions: [],
+      sectionOrder: parsed.data.config.sectionOrder,
+      expected: {
+        reading: exam.defaultReadingQuestions,
+        listening: exam.defaultListeningQuestions,
+      },
+    });
+    const blocked = check.issues.find((issue) => issue.level === "publish");
+    if (blocked) return { ok: false, state: { message: blocked.text } };
   }
 
   const now = new Date();

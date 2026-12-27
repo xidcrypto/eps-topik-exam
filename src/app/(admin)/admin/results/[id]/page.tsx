@@ -33,9 +33,17 @@ export default async function AdminResultDetailPage({ params }: PageProps) {
             {detail.user.name} · {detail.user.email} · {detail.mode} · {detail.status}
           </p>
         </div>
-        <Link href="/admin/results" className={buttonClassName({ variant: "outline" })}>
-          Kembali
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          <Link href={`/admin/results/${detail.id}/print`} className={buttonClassName({ variant: "outline" })}>
+            Cetak laporan
+          </Link>
+          <Link href={`/admin/results/${detail.id}/certificate`} className={buttonClassName({ variant: "outline" })}>
+            Sertifikat latihan
+          </Link>
+          <Link href="/admin/results" className={buttonClassName({ variant: "ghost" })}>
+            Kembali
+          </Link>
+        </div>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

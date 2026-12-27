@@ -462,3 +462,24 @@ html[data-theme="dark"] .skeleton-shimmer {
     animation: none !important;
   }
 }
+
+@media print {
+  header,
+  footer,
+  nav,
+  aside,
+  .no-print,
+  a[href="#konten"] {
+    display: none !important;
+  }
+
+  body {
+    background: #fff !important;
+  }
+
+  .print-sheet {
+    border: 0 !important;
+    box-shadow: none !important;
+    max-width: none !important;
+  }
+}

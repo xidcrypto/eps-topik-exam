@@ -4,7 +4,8 @@ import { PackageForm } from "@/components/admin/package-form";
 import { Badge } from "@/components/ui/badge";
 import { pageMetadata } from "@/lib/seo";
 import { deletePackageAction } from "@/server/actions/content";
-import { getPackageDetail, listQuestions } from "@/server/services/content";
+import { getPackageDetail, listQuestionsForPackage } from "@/server/services/content";
+import { getSettingsGroup } from "@/server/services/settings";
 
 type Props = { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> };
 
@@ -16,8 +17,12 @@ export async function generateMetadata({ params }: Props) {
 export default async function EditPackagePage({ params, searchParams }: Props) {
   const { id } = await params;
   const query = await searchParams;
-  const [pack, questions] = await Promise.all([getPackageDetail(id), listQuestions({ pageSize: 100 })]);
+  const pack = await getPackageDetail(id);
   if (!pack) notFound();
+  const [questions, exam] = await Promise.all([
+    listQuestionsForPackage(pack.questions.map((item) => item.questionId)),
+    getSettingsGroup("exam"),
+  ]);
   const saved = query.saved === "1" || query.saved?.[0] === "1";
 
   return (
@@ -47,13 +52,9 @@ export default async function EditPackagePage({ params, searchParams }: Props) {
             config: pack.config,
             questionIds: pack.questions.map((item) => item.questionId),
           }}
-          questions={questions.rows.map((row) => ({
-            id: row.id,
-            prompt: row.prompt,
-            section: row.section,
-            status: row.status,
-            categoryName: row.categoryName,
-          }))}
+          expected={{ reading: exam.defaultReadingQuestions, listening: exam.defaultListeningQuestions }}
+          pickerTruncated={questions.truncated}
+          questions={questions.rows}
         />
       </div>
     </section>

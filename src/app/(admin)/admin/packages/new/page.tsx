@@ -1,7 +1,7 @@
 import { PackageForm } from "@/components/admin/package-form";
 import { packageConfigFromExamSettings } from "@/lib/package-config";
 import { pageMetadata } from "@/lib/seo";
-import { listQuestions } from "@/server/services/content";
+import { listQuestionsForPackage } from "@/server/services/content";
 import { getSettingsGroup } from "@/server/services/settings";
 
 export const metadata = pageMetadata({
@@ -12,7 +12,7 @@ export const metadata = pageMetadata({
 
 export default async function NewPackagePage() {
   const [questions, exam] = await Promise.all([
-    listQuestions({ pageSize: 100 }),
+    listQuestionsForPackage(),
     getSettingsGroup("exam"),
   ]);
   const defaults = packageConfigFromExamSettings(exam);
@@ -28,13 +28,9 @@ export default async function NewPackagePage() {
       <div className="surface-card p-5 sm:p-6">
         <PackageForm
           initial={{ config: defaults }}
-          questions={questions.rows.map((row) => ({
-            id: row.id,
-            prompt: row.prompt,
-            section: row.section,
-            status: row.status,
-            categoryName: row.categoryName,
-          }))}
+          expected={{ reading: exam.defaultReadingQuestions, listening: exam.defaultListeningQuestions }}
+          pickerTruncated={questions.truncated}
+          questions={questions.rows}
         />
       </div>
     </section>
