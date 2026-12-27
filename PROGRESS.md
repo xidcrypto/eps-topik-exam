@@ -1,7 +1,7 @@
 # Progress
-Last updated: 2026-12-27 16:20 UTC
+Last updated: 2026-12-27 16:35 UTC
 Current phase: 13 — Admin SaaS
-Next step: 13.3 Grouped admin shell with sticky header, breadcrumbs, notifications, and profile menu.
+Next step: 13.4 Overview KPIs, sparklines, charts, live exams, and date presets from aggregated queries.
 
 ## Phases
 - [x] 1 Setup
@@ -47,7 +47,7 @@ Next step: 13.3 Grouped admin shell with sticky header, breadcrumbs, notificatio
 ### Phase 13 — Admin SaaS (section 7C)
 - [x] 13.1 Document requirements in AGENTS.md and PROGRESS.md
 - [x] 13.2 Schema: soft delete, question revisions, indexes for 100k attempts
-- [ ] 13.3 Layout: grouped collapsible sidebar, sticky header, breadcrumbs, notifications, profile, mobile drawer
+- [x] 13.3 Layout: grouped collapsible sidebar, sticky header, breadcrumbs, notifications, profile, mobile drawer
 - [ ] 13.4 Overview: KPI deltas, sparklines, charts, live exams, attention, date presets
 - [ ] 13.5 Reusable data table: server search/sort/page, column visibility, bulk actions, CSV/XLSX/PDF
 - [ ] 13.6 Question editor: live preview, autosave draft, duplicate, version history
@@ -71,6 +71,7 @@ Next step: 13.3 Grouped admin shell with sticky header, breadcrumbs, notificatio
 - Optimistic UI is limited to answer select and unsure flag. Submit and scores wait for the server.
 - Motion animates transform and opacity only. Chart and progress fills use scaleX/scaleY. Blobs and glass stay on landing and login/register.
 - Phase 13 keeps one admin app and one login. Soft delete uses `deleted_at` on questions, packages, and media. Pending accounts are inactive members (approval already sets `active=false`). Overview numbers are SQL aggregates, not full attempt scans. PDF export is a real file and sanitizes formula-like cells. Deactivating another admin is allowed only when another active admin remains.
+- Media and categories stay under Konten so those tools are not hidden. The public site header and footer are hidden on `/admin`.
 
 ## Known issues
 - Fullscreen API unsupported on some mobile browsers — full-viewport fixed layout is the fallback.

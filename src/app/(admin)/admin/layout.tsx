@@ -1,6 +1,7 @@
 import { AdminShell } from "@/components/admin/admin-shell";
 import { pageMetadata } from "@/lib/seo";
 import { requireAdmin } from "@/server/auth/session";
+import { getAdminNotices } from "@/server/services/admin-chrome";
 
 export const metadata = pageMetadata({
   title: "Administrator",
@@ -11,5 +12,10 @@ export const metadata = pageMetadata({
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const user = await requireAdmin();
-  return <AdminShell userName={user.name}>{children}</AdminShell>;
+  const notices = await getAdminNotices();
+  return (
+    <AdminShell userName={user.name} userEmail={user.email} notices={notices}>
+      {children}
+    </AdminShell>
+  );
 }

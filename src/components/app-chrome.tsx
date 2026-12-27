@@ -19,14 +19,15 @@ export function AppChrome({
 }) {
   const pathname = usePathname() || "/";
   const examMode = pathname.startsWith("/exam/");
+  const adminMode = pathname.startsWith("/admin");
 
   return (
     <>
-      {examMode ? null : header}
+      {examMode || adminMode ? null : header}
       <main id="konten" className="w-full flex-1">
         <PageTransition>{children}</PageTransition>
       </main>
-      {examMode ? null : footer}
+      {examMode || adminMode ? null : footer}
     </>
   );
 }
