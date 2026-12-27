@@ -1,7 +1,7 @@
 # Progress
-Last updated: 2026-12-27 19:25 UTC
+Last updated: 2026-12-27 17:45 UTC
 Current phase: 14 — Compact member screens
-Next step: Screenshot 375/430/1440, fix overflow, then lint, typecheck, test, and build.
+Next step: Phase 14 checks passed. Phases 11.2 and 11.3 remain open. E2E was not re-run after the selector updates.
 
 ## Phases
 - [x] 1 Setup
@@ -17,7 +17,7 @@ Next step: Screenshot 375/430/1440, fix overflow, then lint, typecheck, test, an
 - [ ] 11 Quality
 - [x] 12 Light theme, SPA, overlays, motion
 - [x] 13 Admin SaaS
-- [ ] 14 Compact member screens
+- [x] 14 Compact member screens
 
 ## Current phase tasks
 ### Phase 9 — Premium UI/UX
@@ -63,7 +63,7 @@ Next step: Screenshot 375/430/1440, fix overflow, then lint, typecheck, test, an
 - [x] 14.3 Landing: hero, preview, facts, 3 steps, no blobs
 - [x] 14.4 Exam and practice screen: compact chrome, options, bottom bar
 - [x] 14.5 Result screen: ring, counts, review filters
-- [ ] 14.6 Screenshots at 375/430/1440, fix overflow, lint/typecheck/test/build
+- [x] 14.6 Screenshots at 375/430/1440, fix overflow, lint/typecheck/test/build
 
 ## Decisions
 - Phases 9→10→11 sequential; commit after each numbered task. Phase 12 was requested before 11.2/11.3 and is implemented now; 11.2/11.3 stay open.
@@ -96,6 +96,7 @@ Next step: Screenshot 375/430/1440, fix overflow, then lint, typecheck, test, an
 - Phase 11.2 visual review and 11.3 full check suite are not finished.
 
 ## Last check results (lint / typecheck / test / build)
+- Phase 14.6 (2026-12-27 17:42 UTC): lint OK · typecheck OK · unit 71/71 · build OK (Next.js 16.5.3). Screenshots at 375/430/1440: no horizontal overflow; header 57–65 px, one row; short exam question fits at 375×667 without scrolling; result score, counts, and time used fit above the fold at 375. E2E not re-run after selector updates. `eps-topik` and `exam-mysql-1` restarted; `/api/health` returned `{"status":"ok","database":"ok"}`.
 - Phase 13.10 (2026-12-27 16:37 UTC): lint OK · typecheck OK · unit 71/71 · build OK (Next.js 16.5.3). Integration and e2e not re-run; phases 11.2 and 11.3 stay open.
 - Phase 12.6 (2026-12-27): lint OK · typecheck OK · unit 52/52 · build OK (Next.js 16.5.3). Integration and e2e not re-run in this step.
 - Phase 11.1 e2e: 7/7 passed (auth, exam lock/resume/auto-submit, health)

@@ -63,6 +63,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
           ["--primary" as string]: primary,
           ["--primary-foreground" as string]: primaryFg,
           ["--ring" as string]: primary,
+          colorScheme: settings.appearance.defaultTheme,
         } as React.CSSProperties
       }
     >

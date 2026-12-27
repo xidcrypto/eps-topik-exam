@@ -86,20 +86,20 @@ function ExamPreview() {
         <span className="tabular-nums">3/20</span>
         <span className="font-mono tabular-nums text-primary">18:42</span>
       </div>
-      <div className="mt-3 rounded-xl bg-primary-soft px-3 py-2 text-sm leading-snug text-foreground" lang="ko">
+      <div className="mt-2 rounded-xl bg-primary-soft px-3 py-2 text-sm leading-snug text-foreground" lang="ko">
         저는 아침에 커피를 ( &nbsp; ).
       </div>
-      <p className="mt-3 text-[15px] font-medium leading-snug" lang="ko">
+      <p className="mt-2 text-[15px] font-medium leading-snug" lang="ko">
         빈칸에 알맞은 것을 고르십시오.
       </p>
-      <ul className="mt-3 space-y-2">
+      <ul className="mt-2 space-y-1.5">
         {previewOptions.map((text, index) => (
           <li
             key={text}
             className={
               index === 0
-                ? "flex min-h-14 items-center gap-2 rounded-xl border-2 border-primary bg-primary-soft px-3 text-sm font-medium"
-                : "flex min-h-14 items-center gap-2 rounded-xl border border-border bg-background px-3 text-sm"
+                ? "flex min-h-12 items-center gap-2 rounded-xl border-2 border-primary bg-primary-soft px-3 text-sm font-medium"
+                : "flex min-h-12 items-center gap-2 rounded-xl border border-border bg-background px-3 text-sm"
             }
             lang="ko"
           >

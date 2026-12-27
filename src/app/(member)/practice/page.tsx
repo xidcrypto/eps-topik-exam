@@ -32,16 +32,16 @@ export default async function PracticePage() {
   const activePractice = active.filter((row) => row.mode === "practice");
 
   return (
-    <div className="bg-mesh min-h-full">
-      <div className="mx-auto w-full max-w-6xl space-y-8 px-4 py-10 sm:px-6">
-        <section className="animate-fade-up space-y-3">
+    <div className="min-h-full bg-background">
+      <div className="mx-auto w-full max-w-6xl space-y-6 px-4 py-6 sm:px-6 sm:py-10">
+        <section className="space-y-3">
           <Badge tone="primary">Latihan</Badge>
-          <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Mode latihan</h1>
-          <p className="max-w-2xl text-muted-foreground">
+          <h1 className="text-2xl font-bold tracking-tight sm:text-4xl">Mode latihan</h1>
+          <p className="max-w-2xl text-sm leading-6 text-muted-foreground sm:text-base">
             Tanpa batas waktu. Setelah memilih jawaban, soal dikunci dan pembahasan ditampilkan. Kunci jawaban tidak
             dikirim sebelum Anda menjawab.
           </p>
-          <div className="flex flex-wrap gap-2">
+          <div className="hidden flex-wrap gap-2 lg:flex">
             <Link href="/dashboard" className={buttonClassName({ variant: "outline", size: "sm" })}>
               Dasbor
             </Link>
