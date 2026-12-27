@@ -1,7 +1,7 @@
 # Progress
-Last updated: 2026-12-27 16:36 UTC
+Last updated: 2026-12-27 16:37 UTC
 Current phase: 13 — Admin SaaS
-Next step: 13.10 Run lint, typecheck, test, and build; record the real results.
+Next step: Phase 13 is complete. Phases 11.2 and 11.3 remain open.
 
 ## Phases
 - [x] 1 Setup
@@ -16,7 +16,7 @@ Next step: 13.10 Run lint, typecheck, test, and build; record the real results.
 - [x] 10 Exam lock
 - [ ] 11 Quality
 - [x] 12 Light theme, SPA, overlays, motion
-- [ ] 13 Admin SaaS
+- [x] 13 Admin SaaS
 
 ## Current phase tasks
 ### Phase 9 — Premium UI/UX
@@ -54,7 +54,7 @@ Next step: 13.10 Run lint, typecheck, test, and build; record the real results.
 - [x] 13.7 Media library (player, unused) and CSV/XLSX import wizard
 - [x] 13.8 Package builder drag-and-drop, member profile, printable report and practice certificate
 - [x] 13.9 Security: last admin, typed bulk delete, audit before/after, soft delete restore
-- [ ] 13.10 Tests plus lint, typecheck, test, and build; record real results
+- [x] 13.10 Tests plus lint, typecheck, test, and build; record real results
 
 ## Decisions
 - Phases 9→10→11 sequential; commit after each numbered task. Phase 12 was requested before 11.2/11.3 and is implemented now; 11.2/11.3 stay open.
@@ -85,6 +85,7 @@ Next step: 13.10 Run lint, typecheck, test, and build; record the real results.
 - Phase 11.2 visual review and 11.3 full check suite are not finished.
 
 ## Last check results (lint / typecheck / test / build)
+- Phase 13.10 (2026-12-27 16:37 UTC): lint OK · typecheck OK · unit 71/71 · build OK (Next.js 16.5.3). Integration and e2e not re-run; phases 11.2 and 11.3 stay open.
 - Phase 12.6 (2026-12-27): lint OK · typecheck OK · unit 52/52 · build OK (Next.js 16.5.3). Integration and e2e not re-run in this step.
 - Phase 11.1 e2e: 7/7 passed (auth, exam lock/resume/auto-submit, health)
 - Phase 10: lint OK · typecheck OK · unit 52 · build OK (2026-12-27)
