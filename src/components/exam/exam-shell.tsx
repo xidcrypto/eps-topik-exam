@@ -634,6 +634,36 @@ export function ExamShell({ initial }: { initial: StudentAttemptView }) {
               </Button>
             </div>
           </article>
+
+          {/* Always-visible exit actions on mobile (aside can be collapsed). */}
+          <div className="surface-card space-y-3 p-4 lg:hidden">
+            {!isPractice && !isLastSection ? (
+              <form action={completeSectionAction}>
+                <input type="hidden" name="attemptId" value={initial.id} />
+                <Button type="submit" variant="secondary" className="w-full" disabled={pending}>
+                  Selesai bagian ini
+                </Button>
+              </form>
+            ) : null}
+            <form
+              action={submitAttemptAction}
+              onSubmit={(event) => {
+                const unanswered = sectionQuestions.filter((q) => !answers[q.id]?.optionId).length;
+                const msg =
+                  unanswered > 0
+                    ? `Masih ada ${unanswered} soal belum dijawab. Kirim seluruh sesi sekarang?`
+                    : "Kirim seluruh sesi sekarang? Jawaban tidak dapat diubah setelah dikirim.";
+                if (!window.confirm(msg)) {
+                  event.preventDefault();
+                }
+              }}
+            >
+              <input type="hidden" name="attemptId" value={initial.id} />
+              <Button type="submit" className="w-full" disabled={pending}>
+                {isPractice ? "Selesai & lihat skor" : isLastSection ? "Kirim ujian" : "Kirim seluruh ujian"}
+              </Button>
+            </form>
+          </div>
         </section>
 
         {/* Side panel */}
@@ -654,7 +684,7 @@ export function ExamShell({ initial }: { initial: StudentAttemptView }) {
             </div>
           </div>
 
-          <div className="surface-card space-y-3 p-4">
+          <div className="surface-card space-y-3 p-4 max-lg:hidden">
             {!isPractice && !isLastSection ? (
               <form action={completeSectionAction}>
                 <input type="hidden" name="attemptId" value={initial.id} />

@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Suspense } from "react";
 import { Noto_Sans_KR, Plus_Jakarta_Sans } from "next/font/google";
+import { AppChrome } from "@/components/app-chrome";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { MaintenanceGate } from "@/components/maintenance-gate";
@@ -77,8 +78,19 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
           >
             Lewati ke konten utama
           </a>
-          <SiteHeader user={user} siteName={settings.general.siteName} logoMediaId={settings.general.logoMediaId} />
-          <main id="konten" className="w-full flex-1">
+          <AppChrome
+            header={
+              <SiteHeader user={user} siteName={settings.general.siteName} logoMediaId={settings.general.logoMediaId} />
+            }
+            footer={
+              <SiteFooter
+                footerText={settings.general.footerText}
+                disclaimer={settings.general.disclaimer}
+                contactEmail={settings.general.contactEmail}
+                contactPhone={settings.general.contactPhone}
+              />
+            }
+          >
             <MaintenanceGate
               enabled={settings.maintenance.enabled}
               message={settings.maintenance.message}
@@ -86,13 +98,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
             >
               {children}
             </MaintenanceGate>
-          </main>
-          <SiteFooter
-            footerText={settings.general.footerText}
-            disclaimer={settings.general.disclaimer}
-            contactEmail={settings.general.contactEmail}
-            contactPhone={settings.general.contactPhone}
-          />
+          </AppChrome>
           <Suspense fallback={null}>
             <PageViewTracker enabled={settings.visitors.trackingEnabled} />
           </Suspense>

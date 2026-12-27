@@ -1,7 +1,7 @@
 # Progress
-Last updated: 2026-12-27 14:52 UTC
+Last updated: 2026-12-27 15:10 UTC
 Current phase: 11 — Quality
-Next step: 11.1 Playwright tests for lock, resume, auto-submit, and mobile viewport.
+Next step: 11.2 Visual pass 375/1440 light+dark; overflow/contrast fixes.
 
 ## Phases
 - [x] 1 Setup
@@ -30,7 +30,7 @@ Next step: 11.1 Playwright tests for lock, resume, auto-submit, and mobile viewp
 - [x] 10.7 Admin: view violations, force-end/reset attempt; settings lock on/off + limit
 
 ### Phase 11 — Quality
-- [ ] 11.1 Playwright: lock, resume, auto-submit, mobile viewport
+- [x] 11.1 Playwright: lock, resume, auto-submit, mobile viewport (7/7 e2e green)
 - [ ] 11.2 Visual pass 375/1440 light+dark; overflow/contrast fixes
 - [ ] 11.3 Full suite lint/typecheck/test/integration/e2e/build; record results; push/deploy if ready
 
@@ -42,12 +42,16 @@ Next step: 11.1 Playwright tests for lock, resume, auto-submit, and mobile viewp
 - Exam lock settings under exam group; frozen into attempt config at start.
 - With lock on, simulation section timer starts only after rules confirm (not at attempt insert).
 - One active in-progress attempt per member across modes/packages.
+- AppChrome hides site header/footer on `/exam/*` for lock + cleaner CBT.
+- Mobile CBT keeps Submit always visible (aside navigator can collapse).
 
 ## Known issues
 - Fullscreen API unsupported on some mobile browsers — full-viewport fixed layout is the fallback.
 - Losing the device cookie mid-attempt requires admin reset (or finishing is blocked).
+- Test DB needed migration 0008 applied separately from app DB.
 
 ## Last check results (lint / typecheck / test / build)
-- Phase 10: lint OK · typecheck OK · unit 49+ · build OK (2026-12-27)
+- Phase 11.1 e2e: 7/7 passed (auth, exam lock/resume/auto-submit, health)
+- Phase 10: lint OK · typecheck OK · unit 52 · build OK (2026-12-27)
 - Phase 9: lint OK · typecheck OK · unit 49/49 · build OK
 - Phase 8: green (4a5a636 / live deploy 0a3e2b2)

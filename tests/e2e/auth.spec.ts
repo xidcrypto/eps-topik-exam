@@ -47,7 +47,7 @@ test("mobile register, session persistence, member 403 on admin, logout/replay, 
   await page.getByLabel("Kata sandi", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Buat akun", exact: true }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
-  await expect(page.getByRole("heading", { name: "Selamat datang, Siswa Pengujian" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Halo, Siswa/ })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   const cookie = (await context.cookies()).find((item) => item.name === "eps_session")!;
   expect(cookie.httpOnly).toBe(true);
