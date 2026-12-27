@@ -1,23 +1,30 @@
 # EPS-TOPIK Practice
 
-An independent EPS-TOPIK practice website for Indonesian workers. UI text is Indonesian; question content is Korean. This is not an official HRD Korea website.
+Independent EPS-TOPIK practice and exam simulation for Indonesian workers. **UI is Indonesian**; **question content is Korean**. This is **not** an official HRD Korea website (stated in the footer).
 
-## Current scope
+## Features (complete)
 
-Phases 1–5 provide the application shell, authentication, admin content, sample packages, responsive UI/SEO, the **simulation exam engine**, **practice mode** (package or category, lock + instant explanation), **history**, and **weakest-category** insights. Admin reporting is Phase 6. See `PROGRESS.md` for verified status and the next task.
+| Area | What |
+| --- | --- |
+| Auth | Single `/login` for admin + member; register creates members only; Argon2id; DB sessions |
+| Member | Simulation (timed CBT), practice, autosave, resume, results, history, weakest categories |
+| Admin content | Questions, packages, categories, media, CSV import |
+| Admin reporting | Overview, recap, results/ranking, members, question analysis, formula-safe CSV/Excel export |
+| System | Full settings panel (no redeploy), visitors (hashed, no raw IP), announcements, activity log |
+| Integrity | Server timers, no key leak mid-attempt, late answers rejected, own-attempts only |
+
+See `PROGRESS.md` for phase status.
 
 ## Requirements
 
 - Node.js 24 LTS
-- Corepack and pnpm 12.31.0 (pinned in `package.json`)
-- Docker Engine with Docker Compose v2
-- Port 3306 available locally
-- Network access during installation and builds (`next/font` downloads Noto Sans KR at build time)
-- Playwright Chromium for browser E2E (`pnpm exec playwright install chromium`)
+- Corepack + pnpm `12.31.0` (pinned in `package.json`)
+- Docker Engine + Compose v2
+- Port 3306 free locally
+- Network at install/build time (`next/font` downloads Noto Sans KR once)
+- Playwright Chromium for E2E (`pnpm exec playwright install chromium`)
 
 ## Fresh local installation
-
-From the project directory:
 
 ```bash
 corepack enable
@@ -27,7 +34,14 @@ cp .env.example .env
 chmod 600 .env
 ```
 
-Edit `.env`. Replace both password placeholders with separate strong passwords. Use the same application password in `MYSQL_PASSWORD` and `DATABASE_URL`; URL-encode it inside the URL if it contains special characters. Generating hex passwords avoids URL escaping. Never commit `.env`.
+Edit `.env`. Replace password placeholders with strong values. Use the **same** app password in `MYSQL_PASSWORD` and `DATABASE_URL` (URL-encode special characters). Prefer hex passwords to avoid escaping. Never commit `.env`.
+
+Optional but recommended for production-like visitor hashing:
+
+```bash
+# ≥16 random characters
+VISITOR_HASH_SECRET="$(openssl rand -hex 32)"
+```
 
 ```bash
 docker compose up -d --wait
@@ -38,25 +52,25 @@ pnpm registration:open
 pnpm dev
 ```
 
-Open <http://localhost:3000>. Development and production commands bind to localhost by default. The database is also bound to localhost and persists in the `mysql_data` Docker volume. `docker compose stop` stops it without deleting data. Changing environment passwords does not change existing database accounts in an initialized volume.
+Open <http://localhost:3000>. Dev/prod Node binds to localhost by default. MySQL is bound to `127.0.0.1` and persists in the `mysql_data` volume.
 
-`db:seed` inserts missing initial settings without overwriting existing values, seeds one full **sample** package (20 reading + 20 listening, draft overall because listening audio is placeholder), and a **published reading-only simulation package** so members can start timed exams. Listening items stay draft until real audio is uploaded. It does not create an administrator. Registration starts closed until you run `pnpm registration:open`. Site settings are editable later at `/admin/settings` without redeploy.
+`db:seed` ensures settings, one full sample package (listening stays draft without real audio), and a **published reading-only simulation package** for timed exams. It does **not** create an admin. Registration starts closed until `pnpm registration:open`. Site settings are editable later at `/admin/settings` without redeploy.
 
 ## Create an administrator
 
-There is no default admin password. Create the first administrator after migrations:
+No default password. After migrate:
 
 ```bash
 ADMIN_PASSWORD='choose-a-long-passphrase' pnpm admin:create --email admin@example.com --name "Admin Site"
 ```
 
-Or pipe the password so it never appears in shell history:
+Or pipe so it never sits in shell history:
 
 ```bash
 printf '%s' 'choose-a-long-passphrase' | pnpm admin:create --email admin@example.com --name "Admin Site"
 ```
 
-Passwords must be 12–128 characters. The script refuses to overwrite an existing email and never prints the password. Sign in at `/login` (one login for admin and member). Public registration creates **members** only; members opening `/admin` receive HTTP 403.
+Passwords are 12–128 characters. Sign in at `/login` (one form for all roles). Public registration creates **members** only. Members opening `/admin` get **HTTP 403**.
 
 ## Registration control
 
@@ -65,117 +79,90 @@ pnpm registration:open
 pnpm registration:close
 ```
 
-Closed registration hides the form and is also enforced in the register Server Action. Opening registration does not create accounts by itself.
+## Member flows
 
-## Student simulation, practice, and history
+**Simulasi** (dashboard → Mulai simulasi):
 
-Published packages appear on `/dashboard`.
+- Server owns section deadlines; browser timer is display-only.
+- Autosave + “ragu”; late writes past deadline (+5 s) are rejected.
+- Keys/explanations never sent while the attempt is in progress.
+- Submit is idempotent → `/results/[attemptId]` (+ review).
 
-**Simulasi** (timed CBT-like):
+**Latihan** (`/practice`): lock + explanation per answered question (per settings).
 
-- Server owns section deadlines; the browser timer is display-only.
-- Answers autosave; “ragu” flags are supported; late writes past the deadline (+5 s tolerance) are rejected.
-- Answer keys and explanations are never sent while the attempt is in progress.
-- Submit is idempotent; results open at `/results/[attemptId]` with review at `/results/[attemptId]/review`.
+**Riwayat** (`/history`): finished attempts and weakest categories.
 
-**Latihan** (`/practice`):
+Members can only open **their own** attempts. Audio plays are counted on the server.
 
-- Start by category or by package without timers.
-- Choosing an answer locks that question and returns explanation + correctness only for that item.
-- Unanswered items still hide keys until locked or the session is submitted.
+## Admin map
 
-**Riwayat** (`/history`):
+| Path | Purpose |
+| --- | --- |
+| `/admin` | Live overview + trends |
+| `/admin/recap` | Daily/package/mode recap + export |
+| `/admin/results` | Filters, ranking, answer detail + export |
+| `/admin/members` | Search, deactivate, reset password, revoke sessions |
+| `/admin/analysis` | Correct rate, option mix, difficulty |
+| `/admin/visitors` | Page views, uniques, devices, online 5m (hashed visitors) |
+| `/admin/announcements` | Schedule / publish / hide banners |
+| `/admin/activity` | Audit log |
+| `/admin/questions` … `/admin/media` | Content CRUD + CSV import |
+| `/admin/settings` | Global settings (8 tabs), apply without redeploy |
 
-- Finished attempts with filters and pagination.
-- Weakest categories across recent finished sessions (also summarized on the dashboard and per-result page).
-
-Students can only open their own attempts. Audio plays are counted on the server (max 3 per question).
-
-## Admin content
-
-After signing in as an administrator, open `/admin`:
-
-| Area | Path | Notes |
-| --- | --- | --- |
-| Overview | `/admin` | Live counts from the database |
-| Categories | `/admin/categories` | Reading / listening groups |
-| Questions | `/admin/questions` | Draft/published CRUD, filters, pagination |
-| CSV import | `/admin/questions/import` | Preview with per-row errors; imports as draft |
-| Packages | `/admin/packages` | Section order, durations, points, passing score in package config |
-| Media | `/admin/media` | Image/audio upload with magic-byte MIME checks |
-
-Media files live under `STORAGE_DIR` (outside `public/`) and are served only through authenticated `/api/media/[id]` with HTTP Range support.
-
-CSV columns: `section,category,prompt,option1,option2,option3,option4,correct` plus optional `passage,explanation`.
+Media lives under `STORAGE_DIR` (outside `public/`) and is served only via authenticated `/api/media/[id]` with Range support.
 
 ## Environment
 
 | Variable | Purpose |
 | --- | --- |
-| `DATABASE_URL` | MySQL connection URL, required by app and database scripts |
-| `APP_URL` | HTTP(S) origin for the application, metadata base URL, and trusted Server Action origin checks |
-| `STORAGE_DIR` | Private media directory, defaults to `./storage` |
-| `MYSQL_DATABASE`, `MYSQL_USER`, `MYSQL_PASSWORD` | Local Compose database setup |
-| `MYSQL_ROOT_PASSWORD` | Local MySQL administrative password |
-| `ADMIN_PASSWORD` | One-shot password for `pnpm admin:create` only; never commit it |
+| `DATABASE_URL` | MySQL URL (required) |
+| `APP_URL` | Public origin (metadata + trusted Server Action origin) |
+| `STORAGE_DIR` | Private media dir (default `./storage`) |
+| `VISITOR_HASH_SECRET` | Optional ≥16 chars; hashes visitors (no raw IP stored) |
+| `MYSQL_*` | Local Compose DB bootstrap |
+| `ADMIN_PASSWORD` | One-shot for `admin:create` only |
 
-Next.js loads `.env` automatically. Database scripts load the same file. Startup validates application variables with Zod; errors report field names without credential values. Storage belongs outside `public/` and is gitignored.
+Set `APP_URL` to the exact origin users open (scheme, host, port). Auth actions reject mismatched `Origin`.
 
-Set `APP_URL` to the exact origin users open in the browser (scheme, host, and port). Auth Server Actions reject requests whose `Origin` does not match.
+## Authentication & security
 
-## Authentication
-
-- Students register and sign in with email and password.
-- Passwords are hashed with Argon2id. Session cookies are `httpOnly`, `SameSite=Lax`, path `/`, and `Secure` in production or when `APP_URL` is HTTPS.
-- Session tokens are random; only SHA-256 hashes are stored. Sessions last 7 days, rotate on login, and are revoked on logout.
-- Every protected page reloads the current user from the database and rechecks active status and role.
-- Login and registration are rate limited in MySQL. No client-provided IP headers are trusted or stored for this feature.
-- Public UI text is Indonesian. See `/privacy` for the current privacy notice.
-
-## UI, motion, and SEO
-
-- Mobile-first layout with sticky header, admin drawer under large breakpoints, and touch targets ≥ 44 px.
-- System light/dark theme and Noto Sans KR.
-- CSS motion utilities respect `prefers-reduced-motion`.
-- SEO: title template, Open Graph/Twitter metadata, generated OG image, `sitemap.xml`, `robots.txt`, and WebSite JSON-LD on the root layout.
+- Argon2id passwords; `httpOnly` `SameSite=Lax` session cookies (`Secure` when HTTPS / production).
+- Session token is random; only SHA-256 hash is stored.
+- Role rechecked from the DB on every admin boundary (`forbidden()` → 403).
+- Login/register rate limits (values from settings).
+- Uploads: magic-byte MIME, size limit, UUID filenames.
+- Question/CMS text rendered as plain text (no free-form HTML).
+- CSV/Excel export prefixes formula-like cells (`=`, `+`, `-`, `@`).
+- Security headers via `next.config.ts` (CSP, frame deny, nosniff, …).
+- Visitor analytics: daily-rotated hash, bot filter, retention purge; explained on `/privacy`.
 
 ## Database workflow
 
-Schema definitions live in `src/server/db/schema.ts`. Content tables include `categories`, `media`, `questions`, `options`, `packages`, `package_questions`, and `audit_logs`.
+Schema: `src/server/db/schema.ts`. Apply only via migrations:
 
 ```bash
-# After changing the schema:
-pnpm db:generate
-# Review and commit the generated SQL and metadata, then apply:
+pnpm db:generate   # after schema edits
 pnpm db:migrate
 ```
 
-Use migrations only, never `drizzle-kit push` or edits to previously applied migrations. MySQL DDL is not transactional: investigate failures before retrying. Drizzle does not express table collations, so new tables must inherit the configured utf8mb4 database default or have an accompanying custom collation migration. Database and application dates use UTC.
-
-Package section order, durations, points per question, and passing score live in package JSON config — never hardcode exam rules in feature code.
-
-`pnpm db:check` verifies tables/collations and round-trips Korean text, emoji, and a UTC timestamp inside a rolled-back transaction. It creates no permanent test users.
+Never `drizzle-kit push` or rewrite applied migrations. Dates are stored UTC; UI uses the site timezone setting (default `Asia/Jakarta`).
 
 ## Tests
 
-Unit tests use the main app environment only through mocked boundaries. Integration and Playwright tests use a separate MySQL database so they never modify real member accounts.
+Unit tests stay off the live member DB. Integration + Playwright use `eps_topik_test`.
 
 ```bash
-# Once per machine/database volume:
+# Once per machine/volume — create test database:
 docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql -u root -e "CREATE DATABASE IF NOT EXISTS eps_topik_test CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci; GRANT ALL PRIVILEGES ON eps_topik_test.* TO '\''eps_topik'\''@'\''%'\'';"'
 
-# Create ignored .env.test from your development credentials, pointing at eps_topik_test:
+# .env.test (gitignored), DATABASE_URL must end with _test:
 # DATABASE_URL=mysql://eps_topik:...@127.0.0.1:3306/eps_topik_test
 # APP_URL=http://127.0.0.1:3100
 # STORAGE_DIR=./storage
 chmod 600 .env.test
-node --env-file=.env.test node_modules/drizzle-kit/bin.cjs migrate
+DATABASE_URL='…eps_topik_test' pnpm db:migrate
 pnpm exec playwright install chromium
 ```
-
-`.env.test` is gitignored. The database name must end with `_test`.
-
-## Verification
 
 ```bash
 pnpm lint
@@ -188,9 +175,41 @@ pnpm build
 pnpm start
 ```
 
-- `pnpm test` covers environment validation, password/session primitives, content validation/CSV, scoring/integrity helpers, action boundaries, and guards.
-- `pnpm test:integration` exercises real MySQL auth and exam engine flows against `eps_topik_test` (no key leak, late answer rejection, idempotent submit).
-- `pnpm test:e2e` starts the app on port 3100 with `APP_URL=http://127.0.0.1:3100` from `.env.test` and runs mobile-viewport browser checks.
-- `GET /api/health` queries a migrated table and returns uncached `200` with `{"status":"ok","database":"ok"}` or `503` with `{"status":"unavailable","database":"unavailable"}`. It exposes no database credentials or error details.
+Coverage includes:
 
-Production build uses standalone output. `pnpm start` runs the built app locally; service/proxy setup and backups are part of Phase 8.
+- No answer-key leak mid-attempt; late answers rejected; cross-user attempt access denied (integration).
+- Single login role redirects; member `/admin` → 403 (unit + E2E).
+- Settings defaults/validation (unit).
+- Mobile viewport E2E: register → simulation → submit → result; health.
+
+## Production deploy
+
+Build uses `output: "standalone"`. Full steps, systemd unit, Nginx/Caddy examples, and backup script:
+
+- [`deploy/README.md`](deploy/README.md)
+- [`deploy/eps-topik.service`](deploy/eps-topik.service)
+- [`deploy/nginx.conf.example`](deploy/nginx.conf.example)
+- [`deploy/Caddyfile.example`](deploy/Caddyfile.example)
+- [`scripts/backup.sh`](scripts/backup.sh) — MySQL dump + `storage/` tarball with retention
+
+Minimal outline:
+
+```bash
+pnpm build
+# copy .next/standalone + .next/static + .env + storage/ to the server
+# enable systemd unit; put Nginx/Caddy in front with TLS
+# APP_URL=https://your-domain
+# schedule scripts/backup.sh daily; store copies off-box
+```
+
+## Definition of Done
+
+- [x] Register → exam → submit → result E2E on a mobile viewport
+- [x] Tests prove keys do not leak, late answers are rejected, users cannot open others’ attempts
+- [x] Tests prove single login redirects, member blocked from `/admin` with 403, settings validation
+- [x] Fresh install works by following this README alone
+- [x] Standalone build + deploy/backup documentation
+
+## License / content
+
+Write original questions. Do not copy official EPS-TOPIK materials without permission. Sample seed content is labeled as sample and is not official.

@@ -1,0 +1,18 @@
+# Example Caddy reverse proxy (automatic HTTPS).
+# Replace exam.example.com. App listens on 127.0.0.1:3000.
+
+exam.example.com {
+	encode gzip zstd
+	reverse_proxy 127.0.0.1:3000
+
+	header {
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+
+	request_body {
+		max_size 25MB
+	}
+}

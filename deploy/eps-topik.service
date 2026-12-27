@@ -1,0 +1,28 @@
+[Unit]
+Description=EPS-TOPIK practice app (Next.js standalone)
+After=network.target mysql.service
+Wants=mysql.service
+
+[Service]
+Type=simple
+User=eps-topik
+Group=eps-topik
+WorkingDirectory=/opt/eps-topik/app
+EnvironmentFile=/opt/eps-topik/app/.env
+# Standalone server produced by `pnpm build` (see README production section).
+ExecStart=/usr/bin/node /opt/eps-topik/app/server.js
+Restart=on-failure
+RestartSec=5
+# Bind loopback only; reverse proxy handles public traffic.
+Environment=HOSTNAME=127.0.0.1
+Environment=PORT=3000
+# Hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/eps-topik/app/storage /opt/eps-topik/app/.next/cache
+LimitNOFILE=65535
+
+[Install]
+WantedBy=multi-user.target

@@ -167,7 +167,7 @@ export const announcements = mysqlTable("announcements", {
   id: varchar("id", { length: 36 }).primaryKey(),
   title: varchar("title", { length: 200 }).notNull(),
   body: text("body").notNull(),
-  status: mysqlEnum("announcement_status", ["draft", "scheduled", "published", "hidden"]).notNull().default("draft"),
+  status: mysqlEnum("status", ["draft", "scheduled", "published", "hidden"]).notNull().default("draft"),
   startsAt: datetime("starts_at", { mode: "date", fsp: 3 }),
   endsAt: datetime("ends_at", { mode: "date", fsp: 3 }),
   createdAt: datetime("created_at", { mode: "date", fsp: 3 }).notNull(),

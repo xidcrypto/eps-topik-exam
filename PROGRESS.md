@@ -1,7 +1,7 @@
 # Progress
-Last updated: 2026-12-27 14:15 UTC
-Current phase: 7 — Visitors and system (complete)
-Next step: Phase 8 — hardening, E2E coverage extras, deploy (standalone, systemd, backups), README polish.
+Last updated: 2026-12-27 14:50 UTC
+Current phase: 8 — Hardening and deploy (complete)
+Next step: None — all planned phases done. Optional: ops dry-run on a staging host.
 
 ## Phases
 - [x] 1 Setup
@@ -11,30 +11,30 @@ Next step: Phase 8 — hardening, E2E coverage extras, deploy (standalone, syste
 - [x] 5 Results and practice
 - [x] 6 Admin reporting
 - [x] 7 Visitors and system
-- [ ] 8 Hardening and deploy
+- [x] 8 Hardening and deploy
 
 ## Current phase tasks
-### Phase 7 remainder
-- [x] Schema + migration: page_views, daily_stats, announcements (`0007_visitors_announcements`)
-- [x] Visitor hash (no raw IP), bot filter, retention purge, daily aggregates
-- [x] POST /api/track + client tracker
-- [x] Admin /admin/visitors (views, uniques, top pages, device/browser/referrer, online 5m)
-- [x] Admin /admin/activity (audit log browser)
-- [x] Admin /admin/announcements CRUD (schedule/hide)
-- [x] Privacy page tracking note; nav; tests; lint/typecheck/build; commit; push
+### Phase 8
+- [x] Fix auth E2E admin heading after overview rewrite
+- [x] E2E mobile: register → start exam → answer → submit → result (+ cross-user block)
+- [x] Security headers (CSP production-only; nosniff/frame/referrer always)
+- [x] Deploy: systemd unit, Nginx + Caddy examples, backup script
+- [x] README: full install + production + Definition of Done
+- [x] lint / typecheck / unit / integration / e2e / build; commit; push
 
 ## Decisions
 - GitHub: https://github.com/xidcrypto/eps-topik-exam
-- Visitor hash = SHA-256(secret + dailyKey + ip + ua); raw IP never stored.
-- VISITOR_HASH_SECRET optional in env (dev fallback from APP_URL); documented in `.env.example`.
-- Announcements table is primary banner source; settings `announcementsMarkdown` remains optional blurb.
-- Retention purge opportunistic on track (15 min throttle) + admin button.
+- CSP omitted in development (React Refresh needs eval); full CSP in production builds.
+- Announcements `status` column name matches migration (not `announcement_status`).
+- Backup script parses `DATABASE_URL`; never echoes passwords.
 
 ## Known issues
 - None identified.
 
 ## Last check results (lint / typecheck / test / build)
-- lint: clean (warnings fixed)
+- lint: clean
 - typecheck: clean
 - unit: 47 passed
-- build: success (visitors, activity, announcements, /api/track present)
+- integration: 10 passed
+- e2e: 5 passed (auth + exam flow + health)
+- build: success

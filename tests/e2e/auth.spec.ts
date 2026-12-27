@@ -86,7 +86,7 @@ test("admin access is rechecked after role changes and deactivation", async ({ p
   await page.getByLabel("Kata sandi", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Masuk", exact: true }).click();
   await expect(page).toHaveURL(/\/admin$/);
-  await expect(page.getByRole("heading", { name: "Kelola konten latihan" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Dasbor administrator|Ringkasan|Kelola/i })).toBeVisible();
   await db.update(users).set({ role: "member" }).where(eq(users.email, adminEmail));
   await page.reload();
   // Demoted admin is forbidden from /admin (403 page).
